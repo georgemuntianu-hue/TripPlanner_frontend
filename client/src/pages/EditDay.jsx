@@ -1,0 +1,1 @@
+export default function EditDay() { return <div>Pagina: EditDay</div>; }

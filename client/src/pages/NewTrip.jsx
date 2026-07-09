@@ -1,0 +1,1 @@
+export default function NewTrip() { return <div>Pagina: NewTrip</div>; }

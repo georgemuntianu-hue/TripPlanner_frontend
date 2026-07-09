@@ -1,0 +1,1 @@
+export default function TripDetail() { return <div>Pagina: TripDetail</div>; }

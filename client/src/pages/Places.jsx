@@ -1,0 +1,1 @@
+export default function Places() { return <div>Pagina: Places</div>; }
