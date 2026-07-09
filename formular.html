@@ -36,6 +36,12 @@
             font-weight: bold;
         }
 
+        /* Înveliș pentru input și butonul de arătat parola */
+        .password-container {
+            display: flex;
+            gap: 5px;
+        }
+
         input {
             width: 100%;
             padding: 10px;
@@ -44,7 +50,22 @@
             box-sizing: border-box;
         }
 
-        button {
+        .btn-toggle {
+            background: #e0e0e0;
+            border: 1px solid #ccc;
+            padding: 0 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+        }
+
+            .btn-toggle:hover {
+                background: #d4d4d4;
+            }
+
+        button[type="submit"] {
             background-color: #28a745;
             color: white;
             padding: 12px;
@@ -54,9 +75,10 @@
             width: 100%;
             font-size: 16px;
             font-weight: bold;
+            margin-top: 10px;
         }
 
-            button:hover {
+            button[type="submit"]:hover {
                 background-color: #218838;
             }
 
@@ -83,10 +105,10 @@
                 <input type="email" id="email" required>
             </div>
             <div class="input-group">
-                <label>Parolă:</label>
+                <label>Parolă (minim 6 caractere):</label>
                 <input type="password" id="password" required>
             </div>
-            <button type="submit">Trimite la Backend (http://localhost:3001)</button>
+            <button type="submit">Trimite la Endpoint-ul /api/auth/register</button>
         </form>
 
         <div id="mesaj-ecran"></div>
@@ -94,12 +116,28 @@
     </div>
 
     <script>
+        // Logica pentru butonul de Arată/Ascunde Parola
+        const passwordInput = document.getElementById('password');
+        const togglePasswordButton = document.getElementById('togglePassword');
+
+        togglePasswordButton.addEventListener('click', () => {
+            // Schimbăm tipul inputului între 'password' și 'text'
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                togglePasswordButton.textContent = '🙈'; // Schimbă pictograma în ochi închis
+            } else {
+                passwordInput.type = 'password';
+                togglePasswordButton.textContent = '👁️'; // Schimbă înapoi în ochi deschis
+            }
+        });
+
+        // Trimiterea formularului către Backend
         document.getElementById('userForm').addEventListener('submit', async (e) => {
             e.preventDefault(); // Oprim reîncărcarea paginii
 
             const name = document.getElementById('name').value;
             const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
+            const password = passwordInput.value;
             const divMesaj = document.getElementById('mesaj-ecran');
 
             try {
@@ -114,19 +152,21 @@
 
                 divMesaj.style.display = 'block';
 
-                if (datelePrimite.success) {
+                if (datelePrimite.token) {
                     divMesaj.style.backgroundColor = '#e6f4ea';
                     divMesaj.style.color = 'green';
-                    divMesaj.style.innerHTML = `✅ Conectat la Backend! Salvat în MySQL cu ID: ${datelePrimite.userId}`;
-                    document.getElementById('userForm').reset(); // Golește câmpurile din formular
+                    divMesaj.innerHTML = `✅ Cont Creat! <br><br><strong>Token JWT primit:</strong> <small>${datelePrimite.token.substring(0, 30)}...</small><br><br>Utilizator ID: ${datelePrimite.user.id}`;
+                    document.getElementById('userForm').reset();
                 } else {
-                    throw new Error(datelePrimite.message);
+                    divMesaj.style.backgroundColor = '#fce8e6';
+                    divMesaj.style.color = 'red';
+                    divMesaj.innerHTML = `❌ Eroare de validare: ${datelePrimite.message}`;
                 }
             } catch (eroare) {
                 divMesaj.style.display = 'block';
                 divMesaj.style.backgroundColor = '#fce8e6';
                 divMesaj.style.color = 'red';
-                divMesaj.style.innerHTML = `❌ Eroare de conexiune la 3001: ${eroare.message}`;
+                divMesaj.innerHTML = `❌ Eroare: ${eroare.message}`;
             }
         });
     </script>
