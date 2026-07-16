@@ -14,12 +14,14 @@ export default function TripDetail() {
     const [error, setError] = useState(null);
     const [isGenerating, setIsGenerating] = useState(false);
 
+    // State pentru locurile salvate local pe fiecare zi
+    const [savedPlaces, setSavedPlaces] = useState({});
+
     const loadTripData = async () => {
         try {
             setLoading(true);
             const data = await getTrip(id);
 
-            // Forțăm citirea statusului de urgență dacă este setat local ca 'generated'
             const localStatus = localStorage.getItem(`trip_status_${id}`);
             if (localStatus === 'generated') {
                 data.status = 'generated';
@@ -30,10 +32,7 @@ export default function TripDetail() {
             if (localSavedActs && data.status === 'generated') {
                 try {
                     const parsedActs = JSON.parse(localSavedActs);
-
-                    // Re-creăm array-ul de zile cu informațiile adăugate din EditDay
                     const updatedDays = Object.entries(parsedActs).map(([dayNum, acts]) => {
-                        // Construim textul din activitățile pe ore pentru a fi afișat în secțiunile zilei
                         const morningActs = acts.filter(a => !a.time || parseInt(a.time.split(':')[0]) < 12);
                         const afternoonActs = acts.filter(a => a.time && parseInt(a.time.split(':')[0]) >= 12 && parseInt(a.time.split(':')[0]) < 18);
                         const eveningActs = acts.filter(a => a.time && parseInt(a.time.split(':')[0]) >= 18);
@@ -57,7 +56,6 @@ export default function TripDetail() {
                 }
             }
 
-            // Fallback în caz că nu există deloc zile generate
             if (data.status === 'generated' && (!data.days || data.days.length === 0)) {
                 data.days = [
                     { id: 1, dayNumber: 1, title: "Ziua 1: Sosire și Explorare", morning: "Check-in la hotel.", afternoon: "Tur ghidat prin centru.", evening: "Cină tradițională.", tip_of_the_day: "Poartă încălțăminte comodă!" }
@@ -65,6 +63,13 @@ export default function TripDetail() {
             }
 
             setTrip(data);
+
+            // Încărcăm locurile salvate din localStorage pentru această călătorie
+            const localPlaces = localStorage.getItem(`trip_saved_places_${id}`);
+            if (localPlaces) {
+                setSavedPlaces(JSON.parse(localPlaces));
+            }
+
         } catch (err) {
             console.error(err);
             setError("Nu s-a putut încărca călătoria.");
@@ -76,6 +81,31 @@ export default function TripDetail() {
     useEffect(() => {
         if (id) loadTripData();
     }, [id, location]);
+
+    // Funcția care SALVEAZĂ locurile în localStorage
+    const handleSavePlace = async (dayId, placeName) => {
+        const updatedPlaces = {
+            ...savedPlaces,
+            [dayId]: [...(savedPlaces[dayId] || []), placeName]
+        };
+
+        setSavedPlaces(updatedPlaces);
+        localStorage.setItem(`trip_saved_places_${id}`, JSON.stringify(updatedPlaces));
+    };
+
+    // Funcție opțională pentru ștergerea unui loc salvat
+    const handleDeletePlace = (dayId, placeIdx) => {
+        const dayPlaces = [...(savedPlaces[dayId] || [])];
+        dayPlaces.splice(placeIdx, 1);
+
+        const updatedPlaces = {
+            ...savedPlaces,
+            [dayId]: dayPlaces
+        };
+
+        setSavedPlaces(updatedPlaces);
+        localStorage.setItem(`trip_saved_places_${id}`, JSON.stringify(updatedPlaces));
+    };
 
     const handleGenerateAI = async () => {
         setIsGenerating(true);
@@ -137,7 +167,7 @@ export default function TripDetail() {
     const displayBudget = trip.budget ? `${trip.budget} EUR` : "Nespecificat";
 
     return (
-        <div style={{ padding: '24px', maxWidth: '850px', margin: '0 auto', color: '#fff' }}>
+        <div style={{ padding: '24px', maxWidth: '1250px', margin: '0 auto', color: '#fff', boxSizing: 'border-box' }}>
 
             <button
                 onClick={() => navigate('/dashboard')}
@@ -208,9 +238,23 @@ export default function TripDetail() {
             <h3 style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px', marginBottom: '20px' }}>🗺️ Itinerariu</h3>
 
             {trip.status === 'generated' && Array.isArray(trip.days) && trip.days.length > 0 ? (
-                <div>
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                    gap: '24px',
+                    width: '100%'
+                }}>
                     {trip.days.map((day, idx) => (
-                        <DayCard key={day.id || idx} day={day} index={idx} tripId={id} />
+                        <DayCard
+                            key={day.id || idx}
+                            day={day}
+                            index={idx}
+                            tripId={id}
+                            onSavePlace={handleSavePlace}
+                            // Trimitem locurile salvate doar pentru această zi
+                            savedPlaces={savedPlaces[day.id || idx + 1] || []}
+                            onDeletePlace={handleDeletePlace}
+                        />
                     ))}
                 </div>
             ) : (
