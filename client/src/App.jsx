@@ -40,7 +40,8 @@ export default function App() {
                     </PrivateRoute>
                 } />
 
-                <Route path="/trips/:id/edit" element={
+                {/* Ruta de editare zi cu ID-ul zilei în URL */}
+                <Route path="/trips/:id/edit/:dayId" element={
                     <PrivateRoute>
                         <Navbar />
                         <EditDay />

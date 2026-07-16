@@ -1,7 +1,9 @@
+// Cale salvare: client/src/components/DayCard.jsx
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onDeletePlace }) {
-    // 1. State-urile cerute de task
+export default function DayCard({ day, index, tripId, onSavePlace, savedPlaces = [], onDeletePlace }) {
+    const navigate = useNavigate();
     const [showPlaceForm, setShowPlaceForm] = useState(false);
     const [placeName, setPlaceName] = useState('');
 
@@ -10,11 +12,9 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
         if (!placeName.trim()) return;
 
         try {
-            // 3. Apelez funcția onSavePlace primită ca prop
             if (onSavePlace) {
-                await onSavePlace(day.id || index + 1, placeName);
+                await onSavePlace(day.dayNumber || index + 1, placeName);
             }
-            // Reset și ascundere la succes
             setPlaceName('');
             setShowPlaceForm(false);
         } catch (err) {
@@ -22,7 +22,6 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
         }
     };
 
-    // 4. Suport pentru tasta Enter pe input
     const handleKeyDown = (e) => {
         if (e.key === 'Enter') {
             handleSave(e);
@@ -30,6 +29,8 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
     };
 
     if (!day) return null;
+
+    const currentDayNum = day.dayNumber || index + 1;
 
     return (
         <div style={{
@@ -44,13 +45,27 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
             flexDirection: 'column',
             gap: '15px'
         }}>
-            {/* Header-ul cardului */}
-            <h4 style={{ color: '#ffcc00', margin: 0, fontSize: '1.25rem', fontWeight: 'bold' }}>
-                # Ziua {day.dayNumber || index + 1}
-            </h4>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h4 style={{ color: '#ffcc00', margin: 0, fontSize: '1.25rem', fontWeight: 'bold' }}>
+                    # Ziua {currentDayNum}
+                </h4>
+                <button
+                    onClick={() => navigate(`/trips/${tripId}/edit/${currentDayNum}`)}
+                    style={{
+                        background: '#00adb5',
+                        color: '#fff',
+                        border: 'none',
+                        padding: '6px 12px',
+                        borderRadius: '4px',
+                        fontSize: '0.8rem',
+                        fontWeight: 'bold',
+                        cursor: 'pointer'
+                    }}
+                >
+                    ✏️ Editează
+                </button>
+            </div>
 
-            {/* 5. Secțiunile stilizate cu culorile corecte */}
-            {/* Morning (Amber) */}
             <div>
                 <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#ffb300', textTransform: 'uppercase', marginBottom: '4px' }}>
                     🌅 AM (Morning)
@@ -60,7 +75,6 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                 </p>
             </div>
 
-            {/* Afternoon (Blue) */}
             <div>
                 <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#29b6f6', textTransform: 'uppercase', marginBottom: '4px' }}>
                     ☀️ PM (Afternoon)
@@ -70,7 +84,6 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                 </p>
             </div>
 
-            {/* Evening (Purple) */}
             <div>
                 <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#ab47bc', textTransform: 'uppercase', marginBottom: '4px' }}>
                     🌙 EVE (Evening)
@@ -80,7 +93,6 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                 </p>
             </div>
 
-            {/* Tip of the Day */}
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '10px' }}>
                 <div style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#94a3b8', textTransform: 'uppercase', marginBottom: '4px' }}>
                     💡 Log Activități / Tip of the day
@@ -90,7 +102,6 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                 </p>
             </div>
 
-            {/* ZONA DE AFIȘARE LOCURI SALVATE */}
             {savedPlaces.length > 0 && (
                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '10px' }}>
                     <div style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#00adb5', textTransform: 'uppercase', marginBottom: '6px' }}>
@@ -99,7 +110,7 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {savedPlaces.map((place, pIdx) => (
                             <span
-                                key={pIdx}
+                                key={place.id || pIdx}
                                 style={{
                                     background: '#0f1716',
                                     border: '1px solid #2a3d3a',
@@ -111,9 +122,9 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                                     gap: '6px'
                                 }}
                             >
-                                🗺️ {place}
+                                🗺️ {place.name}
                                 <button
-                                    onClick={() => onDeletePlace && onDeletePlace(day.id || index + 1, pIdx)}
+                                    onClick={() => onDeletePlace && onDeletePlace(currentDayNum, place.id, pIdx)}
                                     style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0, fontSize: '0.85rem' }}
                                 >
                                     ×
@@ -124,7 +135,6 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                 </div>
             )}
 
-            {/* 2. Zona buton + mini-formular sub footer-ul zilei */}
             <div style={{ marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '12px' }}>
                 {!showPlaceForm ? (
                     <button
@@ -163,37 +173,10 @@ export default function DayCard({ day, index, onSavePlace, savedPlaces = [], onD
                             autoFocus
                         />
                         <div style={{ display: 'flex', gap: '8px' }}>
-                            <button
-                                onClick={handleSave}
-                                style={{
-                                    background: '#00adb5',
-                                    color: '#fff',
-                                    border: 'none',
-                                    padding: '6px 12px',
-                                    borderRadius: '4px',
-                                    fontSize: '0.8rem',
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer'
-                                }}
-                            >
+                            <button onClick={handleSave} style={{ background: '#00adb5', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold', cursor: 'pointer' }}>
                                 Save
                             </button>
-                            <button
-                                onClick={() => {
-                                    setShowPlaceForm(false);
-                                    setPlaceName('');
-                                }}
-                                style={{
-                                    background: 'transparent',
-                                    color: '#ef4444',
-                                    border: '1px solid #ef4444',
-                                    padding: '6px 12px',
-                                    borderRadius: '4px',
-                                    fontSize: '0.8rem',
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer'
-                                }}
-                            >
+                            <button onClick={() => { setShowPlaceForm(false); setPlaceName(''); }} style={{ background: 'transparent', color: '#ef4444', border: '1px solid #ef4444', padding: '6px 12px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold', cursor: 'pointer' }}>
                                 Cancel
                             </button>
                         </div>

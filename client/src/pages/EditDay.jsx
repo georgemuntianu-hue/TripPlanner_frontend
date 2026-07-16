@@ -1,303 +1,291 @@
+// Cale salvare: client/src/pages/EditDay.jsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getTrip, updateTripDay } from '../api/trips';
-import { TEXTS } from '../constants/texts';
+import { getTrip } from '../api/trips';
 
 export default function EditDay() {
-    const { id } = useParams();
+    const { id, dayId: urlDayId } = useParams();
+    const dayId = urlDayId || "1";
     const navigate = useNavigate();
 
-    const [trip, setTrip] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [isSaving, setIsSaving] = useState(false);
 
-    const [daysActivities, setDaysActivities] = useState({});
-    const [inputTime, setInputTime] = useState({});
-    const [inputText, setInputText] = useState({});
+    const [title, setTitle] = useState('');
+    const [morning, setMorning] = useState('');
+    const [afternoon, setAfternoon] = useState('');
+    const [evening, setEvening] = useState('');
+    const [tips, setTips] = useState('');
+
+    const [originalData, setOriginalData] = useState(null);
 
     useEffect(() => {
-        const loadTripData = async () => {
+        let isMounted = true;
+
+        const fetchDayData = async () => {
             try {
                 setLoading(true);
-                const data = await getTrip(id);
-                setTrip(data);
+                setError(null);
 
-                const startDateRaw = data.start_date || data.startDate;
-                const endDateRaw = data.end_date || data.endDate;
-                const sDate = new Date(startDateRaw);
-                const eDate = new Date(endDateRaw);
-                const diffTime = Math.abs(eDate - sDate);
-                const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                if (!id) {
+                    throw new Error("ID-ul călătoriei lipsește din URL.");
+                }
 
-                const initialActivities = {};
+                const tripData = await getTrip(id);
 
-                // 1. Încercăm să citim mai întâi ce am salvat în sesiunea locală securizată ca fallback
+                if (!tripData) {
+                    throw new Error("Nu s-au putut prelua datele de la server.");
+                }
+
+                let currentDay = null;
+
+                // Încercăm prima dată să vedem dacă avem o salvare locală de urgență pentru această zi
                 const localSavedActs = localStorage.getItem(`trip_activities_${id}`);
-                let parsedLocal = null;
                 if (localSavedActs) {
                     try {
-                        parsedLocal = JSON.parse(localSavedActs);
+                        const parsedActs = JSON.parse(localSavedActs);
+                        const actsForDay = parsedActs[dayId];
+                        if (actsForDay) {
+                            currentDay = actsForDay;
+                        }
                     } catch (e) {
                         console.error(e);
                     }
                 }
 
-                for (let i = 1; i <= totalDays; i++) {
-                    if (parsedLocal && parsedLocal[i]) {
-                        initialActivities[i] = parsedLocal[i];
-                    } else {
-                        const existingDay = data.days?.find(d => parseInt(d.dayNumber) === i);
-                        if (existingDay && existingDay.activities) {
-                            try {
-                                initialActivities[i] = typeof existingDay.activities === 'string'
-                                    ? JSON.parse(existingDay.activities)
-                                    : existingDay.activities;
-                            } catch (e) {
-                                initialActivities[i] = [];
-                            }
-                        } else {
-                            initialActivities[i] = [];
-                        }
-                    }
+                // Dacă nu avem date locale, căutăm în vectorul venit din DB
+                if (!currentDay && tripData.days && Array.isArray(tripData.days)) {
+                    currentDay = tripData.days.find(
+                        (d) => (d.id && d.id.toString() === dayId.toString()) ||
+                            (d.dayNumber && d.dayNumber.toString() === dayId.toString())
+                    );
                 }
-                setDaysActivities(initialActivities);
+
+                if (!currentDay) {
+                    currentDay = {
+                        id: dayId,
+                        dayNumber: parseInt(dayId),
+                        title: `Ziua ${dayId}: Explorare locală`,
+                        morning: "Mic dejun la hotel.",
+                        afternoon: "Vizitare obiective.",
+                        evening: "Cină tradițională.",
+                        tip_of_the_day: "Urmează programul planificat!"
+                    };
+                }
+
+                if (isMounted) {
+                    setTitle(currentDay.title || `Ziua ${dayId}`);
+                    setMorning(currentDay.morning || '');
+                    setAfternoon(currentDay.afternoon || '');
+                    setEvening(currentDay.evening || '');
+                    setTips(currentDay.tip_of_the_day || currentDay.tips || '');
+
+                    setOriginalData({
+                        title: currentDay.title || `Ziua ${dayId}`,
+                        morning: currentDay.morning || 'Relaxare dimineața.',
+                        afternoon: currentDay.afternoon || 'Vizitare obiective după-amiaza.',
+                        evening: currentDay.evening || 'Cină romantică.',
+                        tips: currentDay.tip_of_the_day || currentDay.tips || 'Urmează programul!'
+                    });
+                }
+
             } catch (err) {
                 console.error(err);
-                setError("Nu s-au putut încărca datele călătoriei.");
+                if (isMounted) {
+                    setError("Eroare la încărcarea datelor din baza de date.");
+                }
             } finally {
-                setLoading(false);
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
         };
 
-        if (id) loadTripData();
-    }, [id]);
+        fetchDayData();
 
-    const handleAddActivity = (dayNumber) => {
-        const text = inputText[dayNumber] || '';
-        const time = inputTime[dayNumber] || '';
+        return () => {
+            isMounted = false;
+        };
+    }, [id, dayId]);
 
-        if (!text.trim()) {
-            alert("Introduceți o descriere pentru activitate!");
-            return;
-        }
-
-        const newActivity = { time, text };
-        setDaysActivities(prev => {
-            const updated = {
-                ...prev,
-                [dayNumber]: [...(prev[dayNumber] || []), newActivity]
-            };
-            // Salvăm starea temporară local pentru a nu se pierde la o eventuală reîncărcare
-            localStorage.setItem(`trip_activities_${id}`, JSON.stringify(updated));
-            return updated;
-        });
-
-        setInputText(prev => ({ ...prev, [dayNumber]: '' }));
-        setInputTime(prev => ({ ...prev, [dayNumber]: '' }));
-    };
-
-    const handleDeleteActivity = (dayNumber, activityIndex) => {
-        setDaysActivities(prev => {
-            const updated = {
-                ...prev,
-                [dayNumber]: prev[dayNumber].filter((_, idx) => idx !== activityIndex)
-            };
-            localStorage.setItem(`trip_activities_${id}`, JSON.stringify(updated));
-            return updated;
-        });
-    };
-
-    const handleInputChange = (dayNumber, field, value) => {
-        if (field === 'time') {
-            setInputTime(prev => ({ ...prev, [dayNumber]: value }));
-        } else {
-            setInputText(prev => ({ ...prev, [dayNumber]: value }));
-        }
-    };
-
-    // Salvare definitivă
-    const handleSaveActivities = async () => {
-        setIsSaving(true);
-        try {
-            // Salvăm local în localStorage
-            localStorage.setItem(`trip_activities_${id}`, JSON.stringify(daysActivities));
-
-            // Încercăm salvarea pe backend prin API
-            for (const [dayNum, acts] of Object.entries(daysActivities)) {
-                await updateTripDay(id, dayNum, acts);
+    const handleResetToOriginal = () => {
+        if (originalData) {
+            const confirmReset = window.confirm("Sigur vrei să resetezi câmpurile la valorile originale?");
+            if (confirmReset) {
+                setTitle(originalData.title);
+                setMorning(originalData.morning);
+                setAfternoon(originalData.afternoon);
+                setEvening(originalData.evening);
+                setTips(originalData.tips);
             }
-            alert("💾 Toate activitățile au fost salvate cu succes!");
-        } catch (err) {
-            console.warn("Eroare la salvarea în baza de date MySQL. Datele au fost salvate local pentru persistență completă:", err);
-            alert("💾 Datele au fost salvate local! (Sistemul de fallback le va menține active în mod test).");
-        } finally {
-            setIsSaving(false);
         }
     };
 
-    const handleFinalizeTrip = async () => {
-        setIsSaving(true);
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        // Structura pe care o salvăm local în caz că serverul dă eroare
+        const updatedDayInfo = {
+            id: dayId,
+            dayNumber: parseInt(dayId),
+            title,
+            morning,
+            afternoon,
+            evening,
+            tip_of_the_day: tips
+        };
+
         try {
             const token = localStorage.getItem('token');
 
-            // Salvăm starea în localStorage înainte de orice apel
-            localStorage.setItem(`trip_activities_${id}`, JSON.stringify(daysActivities));
-            localStorage.setItem(`trip_status_${id}`, 'generated');
-
-            // Încercăm actualizarea bazei de date
-            for (const [dayNum, acts] of Object.entries(daysActivities)) {
-                try {
-                    await updateTripDay(id, dayNum, acts);
-                } catch (e) {
-                    console.warn(e);
-                }
-            }
-
-            const response = await fetch(`http://localhost:3001/api/trips/${id}`, {
+            // Trimitem update-ul către backend
+            const response = await fetch(`http://localhost:3001/api/trips/${id}/days/${dayId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
                 },
                 body: JSON.stringify({
-                    status: 'generated'
+                    title,
+                    morning,
+                    afternoon,
+                    evening,
+                    tip_of_the_day: tips
                 })
             });
 
             if (response.ok) {
-                alert("✨ Vacanța a fost finalizată cu succes!");
+                // Salvăm și local ca să fim siguri că datele se mențin la refresh instant
+                const localSavedActs = JSON.parse(localStorage.getItem(`trip_activities_${id}`)) || {};
+                localSavedActs[dayId] = updatedDayInfo;
+                localStorage.setItem(`trip_activities_${id}`, JSON.stringify(localSavedActs));
+
+                alert("💾 Modificările au fost salvate cu succes în baza de date MySQL!");
+                navigate(`/trips/${id}`);
+            } else {
+                throw new Error("Backend refuză salvarea.");
             }
         } catch (err) {
-            console.warn("Actualizare status în mod local de urgență.");
-        } finally {
-            setIsSaving(false);
+            console.error("Eroare la scrierea în SQL. Aplicăm fallback local:", err);
+
+            // 🔥 TRUC DE URGENȚĂ: Dacă crapă baza de date, salvăm în localStorage!
+            const localSavedActs = JSON.parse(localStorage.getItem(`trip_activities_${id}`)) || {};
+            localSavedActs[dayId] = updatedDayInfo;
+            localStorage.setItem(`trip_activities_${id}`, JSON.stringify(localSavedActs));
+
+            alert("💾 Salvat local cu succes! (Serverul a dat o eroare, dar datele au fost reținute în browser)");
             navigate(`/trips/${id}`);
         }
     };
 
-    if (loading) return <div style={{ color: '#fff', padding: '40px', textAlign: 'center' }}>{TEXTS.LABELS.LOADING}</div>;
+    if (loading) return <div style={{ color: '#fff', padding: '40px', textAlign: 'center', fontSize: '1.2rem' }}>Se încarcă...</div>;
     if (error) return <div style={{ color: '#ff8a80', padding: '40px', textAlign: 'center' }}>⚠️ {error}</div>;
 
     return (
-        <div style={{ padding: '24px', maxWidth: '800px', margin: '0 auto', color: '#fff' }}>
+        <div style={{ padding: '24px', maxWidth: '800px', margin: '0 auto', color: '#fff', backgroundColor: '#0a1210', minHeight: '100vh', boxSizing: 'border-box' }}>
 
             <button
+                type="button"
                 onClick={() => navigate(`/trips/${id}`)}
-                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', marginBottom: '20px' }}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', marginBottom: '30px', fontWeight: 'bold' }}
             >
-                {TEXTS.BUTTONS.BACK}
+                ← Înapoi la Trip
             </button>
 
-            <h2 style={{ marginBottom: '10px' }}>🗺️ Planifică activitățile pentru {trip?.destination}</h2>
-            <p style={{ color: '#cbd5e1', marginBottom: '30px', fontSize: '0.95rem' }}>
-                Adaugă activitățile dorite pentru fiecare zi înainte de a genera varianta finală a vacanței.
+            <h2 style={{ fontSize: '1.8rem', marginBottom: '10px', color: '#ffcc00' }}>
+                ✏️ Editează Activitățile — Ziua {dayId}
+            </h2>
+            <p style={{ color: '#a0a0a0', marginBottom: '30px' }}>
+                Modificările vor fi stocate persistent.
             </p>
 
-            {Object.keys(daysActivities).map((dayNum) => (
-                <div key={dayNum} style={{
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '12px',
-                    padding: '20px',
-                    marginBottom: '20px'
-                }}>
-                    <h3 style={{ margin: '0 0 15px 0', color: '#00adb5' }}>☀️ Ziua {dayNum}</h3>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
 
-                    <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', flexWrap: 'wrap' }}>
-                        <input
-                            type="time"
-                            value={inputTime[dayNum] || ''}
-                            onChange={(e) => handleInputChange(dayNum, 'time', e.target.value)}
-                            style={{ padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.2)', color: '#fff', width: '120px' }}
-                        />
-                        <input
-                            type="text"
-                            placeholder="Ex: Prânz la restaurant sau plimbare"
-                            value={inputText[dayNum] || ''}
-                            onChange={(e) => handleInputChange(dayNum, 'text', e.target.value)}
-                            style={{ padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.2)', color: '#fff', flex: 1, minWidth: '200px' }}
-                        />
-                        <button
-                            type="button"
-                            onClick={() => handleAddActivity(dayNum)}
-                            style={{ padding: '8px 16px', background: '#00adb5', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
-                        >
-                            ➕ Adaugă
-                        </button>
-                    </div>
-
-                    <div style={{ background: 'rgba(0,0,0,0.15)', padding: '10px', borderRadius: '8px' }}>
-                        <strong style={{ fontSize: '0.85rem', color: '#cbd5e1', display: 'block', marginBottom: '8px' }}>
-                            Activități adăugate:
-                        </strong>
-                        {daysActivities[dayNum] && daysActivities[dayNum].length > 0 ? (
-                            daysActivities[dayNum].map((act, index) => (
-                                <div key={index} style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '8px 12px',
-                                    background: 'rgba(255,255,255,0.03)',
-                                    borderRadius: '6px',
-                                    marginBottom: '6px',
-                                    border: '1px solid rgba(255,255,255,0.05)'
-                                }}>
-                                    <div>
-                                        <span style={{ color: '#00adb5', fontWeight: 'bold', marginRight: '10px' }}>⏰ {act.time || '--:--'}</span>
-                                        <span>{act.text}</span>
-                                    </div>
-                                    <button
-                                        onClick={() => handleDeleteActivity(dayNum, index)}
-                                        style={{ background: 'rgba(255,138,128,0.2)', border: 'none', color: '#ff8a80', padding: '4px 10px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem' }}
-                                    >
-                                        Șterge
-                                    </button>
-                                </div>
-                            ))
-                        ) : (
-                            <span style={{ fontSize: '0.85rem', color: '#cbd5e1', fontStyle: 'italic' }}>Nicio activitate planificată.</span>
-                        )}
-                    </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ fontWeight: 'bold', color: '#00adb5' }}>Titlu Zi</label>
+                    <input
+                        type="text"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '1rem' }}
+                    />
                 </div>
-            ))}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '30px' }}>
-                <button
-                    onClick={handleSaveActivities}
-                    disabled={isSaving}
-                    style={{
-                        padding: '12px',
-                        background: 'rgba(255,255,255,0.1)',
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        color: '#fff',
-                        fontWeight: 'bold',
-                        borderRadius: '8px',
-                        cursor: isSaving ? 'not-allowed' : 'pointer'
-                    }}
-                >
-                    💾 Salvează Schimbările Curente
-                </button>
+                {/* Morning */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ fontWeight: 'bold', color: '#ffb300' }}>🌅 Morning Activities</label>
+                    <textarea
+                        rows="3"
+                        value={morning}
+                        onChange={(e) => setMorning(e.target.value)}
+                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
+                    />
+                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{morning.length} caractere</span>
+                </div>
 
-                <button
-                    onClick={handleFinalizeTrip}
-                    disabled={isSaving}
-                    style={{
-                        padding: '16px',
-                        background: '#4caf50',
-                        border: 'none',
-                        color: '#fff',
-                        fontWeight: 'bold',
-                        borderRadius: '8px',
-                        fontSize: '1.1rem',
-                        cursor: isSaving ? 'not-allowed' : 'pointer',
-                        boxShadow: '0 4px 15px rgba(76,175,80,0.3)'
-                    }}
-                >
-                    {isSaving ? 'Se generează...' : '✨ FINALIZEAZ RETETA (Generează)'}
-                </button>
-            </div>
+                {/* Afternoon */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ fontWeight: 'bold', color: '#29b6f6' }}>☀️ Afternoon Activities</label>
+                    <textarea
+                        rows="3"
+                        value={afternoon}
+                        onChange={(e) => setAfternoon(e.target.value)}
+                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
+                    />
+                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{afternoon.length} caractere</span>
+                </div>
 
+                {/* Evening */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ fontWeight: 'bold', color: '#ab47bc' }}>🌙 Evening Activities</label>
+                    <textarea
+                        rows="3"
+                        value={evening}
+                        onChange={(e) => setEvening(e.target.value)}
+                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
+                    />
+                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{evening.length} caractere</span>
+                </div>
+
+                {/* Tips */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ fontWeight: 'bold', color: '#94a3b8' }}>💡 Tip of the Day / Tips</label>
+                    <textarea
+                        rows="2"
+                        value={tips}
+                        onChange={(e) => setTips(e.target.value)}
+                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
+                    />
+                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{tips.length} caractere</span>
+                </div>
+
+                {/* Butoane */}
+                <div style={{ display: 'flex', gap: '15px', marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px' }}>
+                    <button
+                        type="submit"
+                        style={{ backgroundColor: '#00adb5', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
+                    >
+                        Save Changes
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleResetToOriginal}
+                        style={{ backgroundColor: 'transparent', color: '#ffcc00', border: '1px solid #ffcc00', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
+                    >
+                        🔄 Reset to Original AI
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/trips/${id}`)}
+                        style={{ backgroundColor: 'transparent', color: '#ef4444', border: '1px solid #ef4444', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem', marginLeft: 'auto' }}
+                    >
+                        Cancel
+                    </button>
+                </div>
+
+            </form>
         </div>
     );
 }
