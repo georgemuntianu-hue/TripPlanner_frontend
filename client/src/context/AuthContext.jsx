@@ -1,79 +1,57 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { login as loginApi } from '../api/auth'; // Importă apelul tău de API pentru login
+import React, { createContext, useState, useContext, useEffect } from 'react';
+import { login as apiLogin } from '../api/auth';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // La prima pornire a aplicației, verificăm dacă avem deja un token salvat
     useEffect(() => {
-        const checkAuth = async () => {
-            const token = localStorage.getItem('token');
-            const savedUser = localStorage.getItem('user');
-
-            if (token && savedUser) {
-                try {
-                    setUser(JSON.parse(savedUser));
-                } catch (e) {
-                    console.error("Eroare la parsarea utilizatorului din localStorage", e);
-                    // În caz de eroare, curățăm datele corupte
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('user');
-                }
+        // La pornirea aplicației, verificăm dacă avem deja un token valid în browser
+        const token = localStorage.getItem('token');
+        if (token) {
+            try {
+                // Decodăm sumar token-ul pentru a extrage datele utilizatorului
+                const base64Url = token.split('.')[1];
+                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                const jsonPayload = decodeURIComponent(
+                    atob(base64)
+                        .split('')
+                        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+                        .join('')
+                );
+                const decoded = JSON.parse(jsonPayload);
+                setUser(decoded);
+            } catch (e) {
+                console.error("Token-ul stocat este invalid:", e);
+                localStorage.removeItem('token');
             }
-            setLoading(false);
-        };
-
-        checkAuth();
+        }
+        setLoading(false);
     }, []);
 
-    // Funcția de Login corectă
     const login = async (email, password) => {
-        setLoading(true);
         try {
-            // Trimitem cererea la backend prin intermediul funcției tale din api/auth
-            const data = await loginApi(email, password);
-
-            // Asigurăm extragerea corectă a token-ului JWT din răspunsul serverului
-            const token = data.token || data.accessToken;
-            const userData = data.user || { email };
-
-            if (!token) {
-                throw new Error("Serverul nu a returnat niciun token valid!");
+            const data = await apiLogin(email, password);
+            if (data.token) {
+                localStorage.setItem('token', data.token);
             }
-
-            // SALVĂM TOKEN-UL REAL (nu parola!) în browser
-            localStorage.setItem('token', token);
-            localStorage.setItem('authToken', token);
-            localStorage.setItem('user', JSON.stringify(userData));
-
-            // Actualizăm starea globală a aplicației
-            setUser(userData);
+            setUser(data.user);
             return data;
         } catch (error) {
-            // Dacă autentificarea eșuează, curățăm resturile vechi
-            localStorage.removeItem('token');
-            localStorage.removeItem('authToken');
-            localStorage.removeItem('user');
-            setUser(null);
             throw error;
-        } finally {
-            setLoading(false);
         }
     };
 
-    // Funcția de Deconectare (Logout)
     const logout = () => {
         localStorage.removeItem('token');
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('user');
+        localStorage.removeItem('loginTime');
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout, loading }}>
+        <AuthContext.Provider value={{ user, login, logout, loading }}>
             {!loading && children}
         </AuthContext.Provider>
     );

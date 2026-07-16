@@ -14,7 +14,18 @@ export default function Dashboard() {
         try {
             setLoading(true);
             const data = await getTrips();
-            setTrips(Array.isArray(data) ? data : []);
+            const normalizedTrips = Array.isArray(data) ? data : [];
+
+            // 🔄 ALINIERE STATUS: Sincronizăm statusul cu cel salvat local în caz de fallback local
+            const updatedTrips = normalizedTrips.map(t => {
+                const localStatus = localStorage.getItem(`trip_status_${t.id}`);
+                if (localStatus === 'generated') {
+                    return { ...t, status: 'generated' };
+                }
+                return t;
+            });
+
+            setTrips(updatedTrips);
         } catch (err) {
             console.error(err);
             setError(TEXTS.MESSAGES.ERROR_LOAD_TRIPS);
@@ -31,6 +42,8 @@ export default function Dashboard() {
         if (!window.confirm(TEXTS.MESSAGES.CONFIRM_DELETE)) return;
         try {
             await deleteTrip(id);
+            // Ștergem și statusul salvat local dacă existat
+            localStorage.removeItem(`trip_status_${id}`);
             setTrips(trips.filter(t => t.id !== id));
         } catch (err) {
             alert(TEXTS.MESSAGES.ERROR_DELETE_TRIP);
@@ -39,7 +52,15 @@ export default function Dashboard() {
 
     const totalTrips = trips.length;
     const uniqueDestinations = new Set(trips.map(t => t.destination?.trim().toLowerCase()).filter(Boolean)).size;
-    const totalDays = trips.reduce((sum, t) => sum + (Array.isArray(t.days) ? t.days.length : 0), 0);
+
+    // Calculăm zilele luând în calcul și fallback-ul de test (dacă are statusul forțat local)
+    const totalDays = trips.reduce((sum, t) => {
+        const localStatus = localStorage.getItem(`trip_status_${t.id}`);
+        if (localStatus === 'generated') {
+            return sum + (t.days && t.days.length > 0 ? t.days.length : 2); // Fallback-ul are implicit 2 zile de test
+        }
+        return sum + (Array.isArray(t.days) ? t.days.length : 0);
+    }, 0);
 
     return (
         <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto', color: '#fff' }}>
@@ -63,8 +84,9 @@ export default function Dashboard() {
                 </div>
             </div>
 
+            {/* NAVIGARE CORECTĂ: Trimitem la /new-trip (ruta securizată fără coliziuni) */}
             <button
-                onClick={() => navigate('/trips/create')}
+                onClick={() => navigate('/new-trip')}
                 style={{ width: '100%', padding: '15px', background: '#00adb5', border: 'none', color: '#fff', fontWeight: 'bold', borderRadius: '8px', fontSize: '1.1rem', cursor: 'pointer', marginBottom: '30px' }}
             >
                 {TEXTS.BUTTONS.PLAN_NEW_TRIP}

@@ -1,103 +1,56 @@
-const API_URL = 'http://localhost:3001/api/trips';
-
-// Funcție ajutătoare pentru a prelua token-ul de securitate din localStorage
+// Funcție ajutătoare pentru a prelua header-ele de autorizare cu Token JWT
 const getAuthHeaders = () => {
     const token = localStorage.getItem('token');
     return {
         'Content-Type': 'application/json',
-        'Authorization': token ? `Bearer ${token}` : ''
+        'Authorization': `Bearer ${token}`
     };
 };
 
-// 1. Obține toate călătoriile utilizatorului autentificat (cu reîmprospătare automată)
 export const getTrips = async () => {
-    const response = await fetch(API_URL, {
+    const response = await fetch('/api/trips', {
         headers: getAuthHeaders()
     });
-    if (!response.ok) throw new Error('Eroare la preluarea călătoriilor.');
-    return await response.json();
+    if (!response.ok) throw new Error('Nu s-au putut prelua călătoriile');
+    return response.json();
 };
 
-// 2. Obține detaliile unei singure călătorii după ID (ex: 28)
 export const getTrip = async (id) => {
-    if (!id || id === 'undefined') throw new Error('ID-ul călătoriei lipsește.');
-    const response = await fetch(`${API_URL}/${id}`, {
+    const response = await fetch(`/api/trips/${id}`, {
         headers: getAuthHeaders()
     });
-    if (!response.ok) throw new Error('Eroare la preluarea călătoriei.');
-    return await response.json();
+    if (!response.ok) throw new Error('Nu s-a putut prelua călătoria');
+    return response.json();
 };
 
-// 3. Creează o călătorie nouă
 export const createTrip = async (tripData) => {
-    const response = await fetch(API_URL, {
+    const response = await fetch('/api/trips', {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify(tripData)
     });
-    if (!response.ok) throw new Error('Eroare la crearea călătoriei.');
-    return await response.json();
+    if (!response.ok) throw new Error('Nu s-a putut crea călătoria');
+    return response.json();
 };
 
-// 4. ACTUALIZARE STATUS ÎN MYSQL (Cu excludere asocieri + Fallback denumire)
-export const updateTrip = async (id, tripData) => {
-    if (!id || id === 'undefined') throw new Error('ID-ul călătoriei lipsește.');
-
-    // Trimitem doar parametrii de bază ai tabelei Trips.
-    // Excludem complet array-ul de "days" pentru a nu bloca Sequelize cu erori de Foreign Key.
-    // Trimitem și 'state' ca fallback în caz că baza de date folosește această denumire.
-    const cleanPayload = {
-        destination: tripData.destination,
-        status: tripData.status || 'generated',
-        state: tripData.status || 'generated',
-        startDate: tripData.startDate,
-        endDate: tripData.endDate
-    };
-
-    console.log("Trimitere update călătorie în MySQL:", cleanPayload);
-
-    const response = await fetch(`${API_URL}/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(cleanPayload)
-    });
-
-    if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Cod ${response.status}: ${errText || 'Eroare la actualizarea călătoriei.'}`);
-    }
-    return await response.json();
-};
-
-// 5. RUTA SPECIALĂ PENTRU ZILE (MYSQL): Salvează activitățile serializate ca string JSON
-export const updateTripDay = async (tripId, dayId, activities) => {
-    if (!tripId || tripId === 'undefined') throw new Error('ID-ul călătoriei lipsește.');
-    if (!dayId) throw new Error('ID-ul zilei lipsește.');
-
-    const payload = {
-        activities: JSON.stringify(activities)
-    };
-
-    const response = await fetch(`${API_URL}/${tripId}/days/${dayId}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Cod ${response.status}: ${errText || 'Eroare la actualizarea zilei.'}`);
-    }
-    return await response.json();
-};
-
-// 6. Șterge o călătorie existentă
 export const deleteTrip = async (id) => {
-    if (!id || id === 'undefined') throw new Error('ID-ul călătoriei lipsește.');
-    const response = await fetch(`${API_URL}/${id}`, {
+    const response = await fetch(`/api/trips/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
     });
-    if (!response.ok) throw new Error('Eroare la ștergerea călătoriei.');
-    return await response.json();
+    if (!response.ok) throw new Error('Nu s-a putut șterge călătoria');
+    return response.json();
+};
+
+export const updateTripDay = async (tripId, dayNumber, activities) => {
+    const response = await fetch(`/api/trips/${tripId}/days`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+            dayNumber,
+            activities: JSON.stringify(activities)
+        })
+    });
+    if (!response.ok) throw new Error('Nu s-au putut salva activitățile');
+    return response.json();
 };
