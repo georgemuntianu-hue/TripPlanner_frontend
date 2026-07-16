@@ -1,47 +1,74 @@
-﻿import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+﻿import { useNavigate, Link } from 'react-router-dom';
 
 export default function Navbar() {
-    const { token, logout } = useAuth();
     const navigate = useNavigate();
 
+    // Verificăm dacă utilizatorul este conectat (dacă există un token salvat)
+    const token = localStorage.getItem('token') || localStorage.getItem('authToken');
+
     const handleLogout = () => {
-        logout();
+        localStorage.removeItem('token');
+        localStorage.removeItem('authToken');
+        sessionStorage.clear();
         navigate('/login');
     };
 
     return (
-        <nav>
-            <Link to="/dashboard">Dashboard</Link>
-            <Link to="/places">Places</Link>
+        <nav style={styles.navbar}>
+            <div style={styles.leftMenu}>
+                <Link to="/dashboard" style={styles.navLink}>Dashboard</Link>
+                <Link to="/places" style={styles.navLink}>Places</Link>
+            </div>
 
-            {/* Afișează butonul de Logout doar dacă utilizatorul este logat */}
-            {token ? (
-                <button
-                    onClick={handleLogout}
-                    style={{
-                        background: 'transparent',
-                        border: '1px solid #14b8a6',
-                        color: '#14b8a6',
-                        padding: '6px 14px',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        marginLeft: 'auto',
-                        fontWeight: '600',
-                        transition: 'all 0.2s'
-                    }}
-                    onMouseOver={(e) => { e.target.style.background = '#14b8a6'; e.target.style.color = '#fff'; }}
-                    onMouseOut={(e) => { e.target.style.background = 'transparent'; e.target.style.color = '#14b8a6'; }}
-                >
-                    Deconectare
-                </button>
-            ) : (
-                <div style={{ marginLeft: 'auto', display: 'flex', gap: '15px' }}>
-                    <Link to="/login">Login</Link>
-                    <Link to="/register">Register</Link>
-                </div>
-            )}
+            <div style={styles.rightMenu}>
+                {token ? (
+                    <button onClick={handleLogout} style={styles.logoutBtn}>
+                        Deconectare
+                    </button>
+                ) : (
+                    <>
+                        <Link to="/login" style={styles.navLink}>Login</Link>
+                        <Link to="/register" style={styles.navLink}>Register</Link>
+                    </>
+                )}
+            </div>
         </nav>
     );
 }
+
+const styles = {
+    navbar: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: '16px 24px',
+        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+        marginBottom: '20px'
+    },
+    leftMenu: {
+        display: 'flex',
+        gap: '20px'
+    },
+    rightMenu: {
+        display: 'flex',
+        gap: '20px',
+        alignItems: 'center'
+    },
+    navLink: {
+        color: '#ffffff',
+        textDecoration: 'none',
+        fontWeight: '600',
+        fontSize: '1rem',
+        transition: 'color 0.2s'
+    },
+    logoutBtn: {
+        background: 'none',
+        border: 'none',
+        color: '#ff5252',
+        fontWeight: '700',
+        fontSize: '1rem',
+        cursor: 'pointer',
+        padding: '0'
+    }
+};

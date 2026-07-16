@@ -1,174 +1,125 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { getTrip } from '../api/trips';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { getTrip, updateTrip } from '../api/trips';
+import { TEXTS } from '../constants/texts'; // Importăm constantele
 
-const TripDetail = () => {
+export default function TripDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
-
+    const location = useLocation();
     const [trip, setTrip] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    useEffect(() => {
-        const fetchTripData = async () => {
-            try {
-                setLoading(true);
-                const data = await getTrip(id);
-                setTrip(data);
-            } catch (err) {
-                setError(err.message);
-                if (err.message.includes('expirată') || err.message.includes('401')) {
-                    navigate('/login');
-                }
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        if (id) {
-            fetchTripData();
+    const loadTripData = async () => {
+        try {
+            setLoading(true);
+            const data = await getTrip(id);
+            setTrip(data);
+        } catch (err) {
+            console.error(err);
+            setError(TEXTS.MESSAGES.ERROR_LOAD_TRIP);
+        } finally {
+            setLoading(false);
         }
-    }, [id, navigate]);
+    };
 
-    if (loading) {
-        return <div style={{ ...styles.messageContainer, color: '#222222' }}>Se încarcă detaliile călătoriei...</div>;
-    }
+    useEffect(() => {
+        if (id) loadTripData();
+    }, [id, location.key]);
 
-    if (error) {
-        return (
-            <div style={styles.messageContainer}>
-                <div style={styles.errorCard}>
-                    <p>⚠️ {error}</p>
-                    <button style={styles.backBtn} onClick={() => navigate('/dashboard')}>Inapoi la Dashboard</button>
-                </div>
-            </div>
-        );
-    }
+    const handleFinalize = async () => {
+        if (!trip) return;
+        try {
+            setLoading(true);
+            const payload = {
+                destination: trip.destination,
+                status: 'generated'
+            };
+            const updated = await updateTrip(id, payload);
+            setTrip(prev => ({ ...prev, status: 'generated' }));
+        } catch (err) {
+            console.error(err);
+            alert(TEXTS.MESSAGES.ERROR_FINALIZE);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (loading) return <div style={{ color: '#fff', padding: '20px', textAlign: 'center' }}>{TEXTS.LABELS.LOADING}</div>;
+    if (error) return <div style={{ color: '#ff8a80', padding: '20px', textAlign: 'center' }}>⚠️ {error}</div>;
+    if (!trip) return <div style={{ color: '#fff', padding: '20px', textAlign: 'center' }}>{TEXTS.MESSAGES.TRIP_NOT_FOUND}</div>;
 
     return (
-        <div style={styles.container}>
-            <div style={styles.header}>
-                <button style={styles.backBtn} onClick={() => navigate('/dashboard')}>← Înapoi</button>
-                <h1 style={styles.title}>{trip?.destination}</h1>
-            </div>
+        <div style={{ padding: '24px', maxWidth: '800px', margin: '0 auto', color: '#fff' }}>
+            <button
+                onClick={() => navigate('/dashboard')}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', marginBottom: '20px' }}
+            >
+                {TEXTS.BUTTONS.BACK_DASHBOARD}
+            </button>
 
-            <div style={styles.infoCard}>
-                <p style={{ color: '#222222', margin: 0 }}><strong>📅 Perioadă:</strong> {new Date(trip?.start_date).toLocaleDateString('ro-RO')} - {new Date(trip?.end_date).toLocaleDateString('ro-RO')}</p>
-            </div>
-
-            <h2 style={styles.sectionTitle}>Planul pe zile</h2>
-
-            <div style={styles.daysList}>
-                {trip?.days && trip.days.length > 0 ? (
-                    trip.days.map((day) => (
-                        <div key={day.id || day.dayId} style={styles.dayCard}>
-                            <h3 style={styles.dayTitle}>Ziua {day.day_number}</h3>
-                            <p style={styles.dayText}><strong>☀️ Dimineață:</strong> {day.morning}</p>
-                            <p style={styles.dayText}><strong>🌤️ Amiază:</strong> {day.afternoon}</p>
-                            <p style={styles.dayText}><strong>🌙 Seară:</strong> {day.evening}</p>
-                            <p style={styles.dayText}><strong>📝 Activități generale:</strong> {day.activities}</p>
-
-                            <button
-                                style={styles.editBtn}
-                                onClick={() => navigate(`/trips/${trip.id}/edit-day/${day.dayId || day.id}`)}
-                            >
-                                Editează Activitățile
-                            </button>
-                        </div>
-                    ))
-                ) : (
-                    <p style={{ color: '#222222' }}>Nu s-au găsit zile generate pentru această călătorie.</p>
+            <div style={{ background: 'rgba(255,255,255,0.05)', padding: '20px', borderRadius: '16px', margin: '20px 0', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <h1 style={{ margin: '0 0 10px 0' }}>✈️ {trip.destination}</h1>
+                <p style={{ margin: '0 0 15px 0', color: '#cbd5e1' }}>{TEXTS.LABELS.STATUS} <strong style={{ color: trip.status === 'generated' ? '#4caf50' : '#ffa000' }}>{trip.status || 'draft'}</strong></p>
+                {trip.status !== 'generated' && (
+                    <button
+                        onClick={handleFinalize}
+                        style={{ width: '100%', padding: '12px', background: '#4caf50', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer', fontWeight: 'bold' }}
+                    >
+                        {TEXTS.BUTTONS.FINALIZE_TRIP}
+                    </button>
                 )}
             </div>
+
+            {(trip.days || []).map((day, i) => {
+                const mysqlDayId = day.id || day.dayNumber || i;
+
+                let activitiesArray = [];
+                if (day && day.activities) {
+                    if (Array.isArray(day.activities)) {
+                        activitiesArray = day.activities;
+                    } else if (typeof day.activities === 'string') {
+                        try {
+                            activitiesArray = JSON.parse(day.activities);
+                        } catch (e) {
+                            console.error(e);
+                        }
+                    }
+                }
+
+                return (
+                    <div key={day.id || i} style={{
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        padding: '20px',
+                        borderRadius: '12px',
+                        marginBottom: '15px',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        color: '#fff'
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px', marginBottom: '10px' }}>
+                            <span style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>Ziua {day.dayNumber || (i + 1)}</span>
+                            <button
+                                onClick={() => navigate(`/trips/${id}/edit-day/${mysqlDayId}`)}
+                                style={{ background: '#00adb5', border: 'none', color: '#fff', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                            >
+                                {TEXTS.BUTTONS.EDIT}
+                            </button>
+                        </div>
+
+                        {activitiesArray.length > 0 ? (
+                            activitiesArray.map((act, j) => (
+                                <div key={j} style={{ display: 'flex', gap: '15px', margin: '8px 0', background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '6px' }}>
+                                    <span style={{ color: '#00adb5', fontWeight: 'bold' }}>⏰ {act.time || '--:--'}</span>
+                                    <span style={{ color: '#fff' }}>{act.text}</span>
+                                </div>
+                            ))
+                        ) : (
+                            <p style={{ color: '#cbd5e1', margin: '5px 0', fontStyle: 'italic' }}>{TEXTS.LABELS.NO_ACTIVITIES_DAY}</p>
+                        )}
+                    </div>
+                );
+            })}
         </div>
     );
-};
-
-const styles = {
-    container: {
-        maxWidth: '900px',
-        margin: '0 auto',
-        padding: '24px',
-        fontFamily: 'system-ui, -apple-system, sans-serif'
-    },
-    header: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '16px',
-        marginBottom: '20px'
-    },
-    title: {
-        margin: 0,
-        fontSize: '2rem',
-        color: '#222222'
-    },
-    infoCard: {
-        backgroundColor: '#f1f3f5',
-        padding: '16px',
-        borderRadius: '8px',
-        marginBottom: '24px',
-        border: '1px solid #e2e8f0'
-    },
-    sectionTitle: {
-        fontSize: '1.4rem',
-        color: '#222222',
-        marginBottom: '16px'
-    },
-    daysList: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px'
-    },
-    dayCard: {
-        border: '1px solid #dee2e6',
-        borderRadius: '8px',
-        padding: '16px',
-        backgroundColor: '#ffffff',
-        boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-    },
-    dayTitle: {
-        margin: '0 0 12px 0',
-        color: '#111111',
-        fontSize: '1.2rem',
-        borderBottom: '1px solid #edf2f7',
-        paddingBottom: '6px'
-    },
-    dayText: {
-        color: '#222222', // Forțează culoarea textului să fie vizibilă pe fundalul alb
-        margin: '6px 0',
-        fontSize: '1rem'
-    },
-    messageContainer: {
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '200px',
-        fontSize: '1.2rem'
-    },
-    errorCard: {
-        textAlign: 'center',
-        color: '#c62828'
-    },
-    backBtn: {
-        padding: '8px 16px',
-        backgroundColor: '#e9ecef',
-        color: '#222222',
-        border: '1px solid #cbd5e1',
-        borderRadius: '4px',
-        cursor: 'pointer',
-        fontWeight: 'bold'
-    },
-    editBtn: {
-        marginTop: '12px',
-        padding: '8px 16px',
-        backgroundColor: '#f39c12',
-        color: '#ffffff',
-        border: 'none',
-        borderRadius: '4px',
-        cursor: 'pointer',
-        fontWeight: 'bold'
-    }
-};
-
-export default TripDetail;
+}

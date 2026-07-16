@@ -1,183 +1,121 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { getTrips, deleteTrip } from '../api/trips';
-import TripCard from '../components/TripCard';
+import { TEXTS } from '../constants/texts'; // Importăm constantele
 
-const Dashboard = () => {
+export default function Dashboard() {
+    const navigate = useNavigate();
+    const location = useLocation();
     const [trips, setTrips] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const navigate = useNavigate();
-
-    useEffect(() => {
-        const fetchDashboardData = async () => {
-            try {
-                setLoading(true);
-                const data = await getTrips();
-                setTrips(data);
-            } catch (err) {
-                setError(err.message || 'A apărut o eroare la preluarea datelor.');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchDashboardData();
-    }, []);
-
-    const handleDelete = async (id) => {
+    const loadAllTrips = async () => {
         try {
-            await deleteTrip(id);
-            setTrips((prevTrips) => prevTrips.filter(trip => trip.id !== id));
+            setLoading(true);
+            const data = await getTrips();
+            setTrips(Array.isArray(data) ? data : []);
         } catch (err) {
-            alert(`Nu s-a putut șterge călătoria: ${err.message}`);
+            console.error(err);
+            setError(TEXTS.MESSAGES.ERROR_LOAD_TRIPS);
+        } finally {
+            setLoading(false);
         }
     };
 
-    const handleView = (id) => {
-        navigate(`/trips/${id}`);
+    useEffect(() => {
+        loadAllTrips();
+    }, [location.key]);
+
+    const handleDelete = async (id) => {
+        if (!window.confirm(TEXTS.MESSAGES.CONFIRM_DELETE)) return;
+        try {
+            await deleteTrip(id);
+            setTrips(trips.filter(t => t.id !== id));
+        } catch (err) {
+            alert(TEXTS.MESSAGES.ERROR_DELETE_TRIP);
+        }
     };
 
     const totalTrips = trips.length;
-
-    const totalDaysPlanned = trips.reduce((sum, trip) => {
-        return sum + (trip.days ? trip.days.length : 0);
-    }, 0);
-
-    const savedPlacesCount = 0;
+    const uniqueDestinations = new Set(trips.map(t => t.destination?.trim().toLowerCase()).filter(Boolean)).size;
+    const totalDays = trips.reduce((sum, t) => sum + (Array.isArray(t.days) ? t.days.length : 0), 0);
 
     return (
-        <div style={styles.container}>
-            <h1 style={styles.title}>TripPlanner Dashboard</h1>
+        <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto', color: '#fff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
+                <h2 style={{ fontSize: '1.8rem', fontWeight: 'bold' }}>{TEXTS.LABELS.TRIP_PLANNER_DASHBOARD}</h2>
+            </div>
 
-            {/* Secțiunea 3 Metric Cards în Header */}
-            <div style={styles.metricsContainer}>
-                <div style={styles.metricCard}>
-                    <span style={{ color: '#000000', fontSize: '1.1rem', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>
-                        Total Trips
-                    </span>
-                    <p style={styles.metricNumber}>{totalTrips}</p>
+            {/* CELE 3 CHENARE STATISTICI */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '30px' }}>
+                <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
+                    <p style={{ margin: '0 0 5px 0', color: '#cbd5e1', fontSize: '0.9rem', textTransform: 'uppercase' }}>{TEXTS.LABELS.TOTAL_TRIPS}</p>
+                    <h3 style={{ margin: '0', fontSize: '2rem', color: '#00adb5' }}>{totalTrips}</h3>
                 </div>
-                <div style={styles.metricCard}>
-                    <span style={{ color: '#000000', fontSize: '1.1rem', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>
-                        Days Planned
-                    </span>
-                    <p style={styles.metricNumber}>{totalDaysPlanned}</p>
+                <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
+                    <p style={{ margin: '0 0 5px 0', color: '#cbd5e1', fontSize: '0.9rem', textTransform: 'uppercase' }}>{TEXTS.LABELS.UNIQUE_LOCATIONS}</p>
+                    <h3 style={{ margin: '0', fontSize: '2rem', color: '#4caf50' }}>{uniqueDestinations}</h3>
                 </div>
-                <div style={styles.metricCard}>
-                    <span style={{ color: '#000000', fontSize: '1.1rem', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>
-                        Saved Places
-                    </span>
-                    <p style={styles.metricNumber}>{savedPlacesCount}</p>
+                <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
+                    <p style={{ margin: '0 0 5px 0', color: '#cbd5e1', fontSize: '0.9rem', textTransform: 'uppercase' }}>{TEXTS.LABELS.TOTAL_DAYS}</p>
+                    <h3 style={{ margin: '0', fontSize: '2rem', color: '#ffa000' }}>{totalDays}</h3>
                 </div>
             </div>
 
-            <h2 style={styles.subtitle}>Călătoriile tale</h2>
+            <button
+                onClick={() => navigate('/trips/create')}
+                style={{ width: '100%', padding: '15px', background: '#00adb5', border: 'none', color: '#fff', fontWeight: 'bold', borderRadius: '8px', fontSize: '1.1rem', cursor: 'pointer', marginBottom: '30px' }}
+            >
+                {TEXTS.BUTTONS.PLAN_NEW_TRIP}
+            </button>
 
-            {loading && (
-                <div style={styles.loadingContainer}>
-                    <p style={{ color: '#ffffff' }}>Se încarcă planurile tale de vacanță...</p>
-                </div>
-            )}
+            {loading ? (
+                <p style={{ textAlign: 'center' }}>{TEXTS.LABELS.LOADING}</p>
+            ) : error ? (
+                <p style={{ color: '#ff8a80', textAlign: 'center' }}>{error}</p>
+            ) : trips.length > 0 ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
+                    {trips.map((t) => (
+                        <div key={t.id} style={{
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: '16px',
+                            padding: '24px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            minHeight: '180px'
+                        }}>
+                            <div>
+                                <h3 style={{ margin: '0 0 8px 0', fontSize: '1.3rem' }}>✈️ {t.destination}</h3>
+                                <p style={{ margin: '0', color: '#cbd5e1', fontSize: '0.95rem' }}>
+                                    {TEXTS.LABELS.STATUS} <strong style={{ color: t.status === 'generated' ? '#4caf50' : '#ffa000' }}>
+                                        {t.status || 'draft'}
+                                    </strong>
+                                </p>
+                            </div>
 
-            {error && !loading && <div style={styles.error}>{error}</div>}
-
-            {!loading && !error && trips.length === 0 && (
-                <div style={styles.emptyState}>
-                    <p style={{ color: '#000000', fontSize: '1.1rem', marginBottom: '20px' }}>Nu ai nicio călătorie planificată încă. Începe prin a adăuga una!</p>
-                    <button style={styles.createBtn} onClick={() => navigate('/trips/create')}>
-                        Adaugă prima călătorie
-                    </button>
-                </div>
-            )}
-
-            {!loading && !error && trips.length > 0 && (
-                <div style={styles.grid}>
-                    {trips.map((trip) => (
-                        <TripCard
-                            key={trip.id}
-                            trip={trip}
-                            onView={handleView}
-                            onDelete={handleDelete}
-                        />
+                            <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                                <button
+                                    onClick={() => navigate(`/trips/${t.id}`)}
+                                    style={{ flex: 1, padding: '10px', background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+                                >
+                                    {TEXTS.BUTTONS.VIEW}
+                                </button>
+                                <button
+                                    onClick={() => handleDelete(t.id)}
+                                    style={{ padding: '10px 16px', background: '#ff8a80', border: 'none', color: '#fff', borderRadius: '8px', cursor: 'pointer' }}
+                                >
+                                    {TEXTS.BUTTONS.DELETE}
+                                </button>
+                            </div>
+                        </div>
                     ))}
                 </div>
+            ) : (
+                <p style={{ textAlign: 'center', color: '#cbd5e1', fontStyle: 'italic' }}>Nicio călătorie salvată.</p>
             )}
         </div>
     );
-};
-
-const styles = {
-    container: {
-        maxWidth: '1200px',
-        margin: '0 auto',
-        padding: '24px',
-        fontFamily: 'system-ui, -apple-system, sans-serif'
-    },
-    title: {
-        fontSize: '2rem',
-        color: '#ffffff',
-        marginBottom: '24px'
-    },
-    subtitle: {
-        fontSize: '1.5rem',
-        color: '#ffffff',
-        margin: '24px 0 16px 0'
-    },
-    metricsContainer: {
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px',
-        marginBottom: '32px'
-    },
-    metricCard: {
-        backgroundColor: '#ffffff',
-        border: '1px solid #e9ecef',
-        borderRadius: '8px',
-        padding: '20px',
-        textAlign: 'center',
-        boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-    },
-    metricNumber: {
-        fontSize: '2.5rem',
-        fontWeight: 'bold',
-        color: '#1976d2',
-        margin: '0'
-    },
-    grid: {
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-        gap: '20px'
-    },
-    loadingContainer: {
-        textAlign: 'center',
-        padding: '40px'
-    },
-    error: {
-        backgroundColor: '#ffebee',
-        color: '#c62828',
-        padding: '16px',
-        borderRadius: '4px',
-        marginBottom: '20px'
-    },
-    emptyState: {
-        textAlign: 'center',
-        padding: '60px 20px',
-        backgroundColor: '#ffffff',
-        borderRadius: '8px',
-        border: '2px dashed #dee2e6'
-    },
-    createBtn: {
-        padding: '10px 20px',
-        backgroundColor: '#2e7d32',
-        color: '#fff',
-        border: 'none',
-        borderRadius: '4px',
-        fontSize: '1rem',
-        fontWeight: 'bold',
-        cursor: 'pointer'
-    }
-};
-
-export default Dashboard;
+}
