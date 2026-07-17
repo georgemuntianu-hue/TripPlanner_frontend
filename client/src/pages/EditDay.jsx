@@ -2,11 +2,16 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getTrip } from '../api/trips';
+import { useLanguage } from '../context/LanguageContext';
+import { TEXTS } from '../constants/texts';
 
 export default function EditDay() {
     const { id, dayId: urlDayId } = useParams();
     const dayId = urlDayId || "1";
     const navigate = useNavigate();
+
+    const { lang } = useLanguage();
+    const t = TEXTS[lang] || TEXTS.ro;
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -19,6 +24,60 @@ export default function EditDay() {
 
     const [originalData, setOriginalData] = useState(null);
 
+    // Traduceri rapide pentru componentele specifice acestei pagini - ACUM STRICT LOCALIZATE
+    const localLabels = {
+        ro: {
+            backBtn: "← Înapoi la Călătorie",
+            editTitle: "✏️ Editează Activitățile — Ziua",
+            editSubtitle: "Modificările vor fi stocate persistent.",
+            titleLabel: "Titlu Zi",
+            morningLabel: "🌅 Activități de Dimineață",
+            afternoonLabel: "☀️ Activități de După-amiază",
+            eveningLabel: "🌙 Activități de Seară",
+            tipsLabel: "💡 Recomandarea Zilei / Sfaturi",
+            charCount: "caractere",
+            saveBtn: "Salvează Modificările",
+            resetBtn: "🔄 Resetează la original (AI)",
+            cancelBtn: "Anulează",
+            confirmReset: "Sigur vrei să resetezi câmpurile la valorile originale?",
+            dbError: "Eroare la încărcarea datelor din baza de date.",
+            missingIdError: "ID-ul călătoriei lipsește din URL.",
+            noServerData: "Nu s-au putut prelua datele de la server.",
+            dbSaveSuccess: "💾 Modificările au fost salvate cu succes în baza de date MySQL!",
+            localSaveSuccess: "💾 Salvat local cu succes! (Serverul a dat o eroare, dar datele au fost reținute în browser)",
+            defaultMorning: "Mic dejun la hotel.",
+            defaultAfternoon: "Vizitare obiective.",
+            defaultEvening: "Cină tradițională.",
+            defaultTips: "Urmează programul planificat!",
+            defaultTitle: "Explorare locală"
+        },
+        en: {
+            backBtn: "← Back to Trip",
+            editTitle: "✏️ Edit Activities — Day",
+            editSubtitle: "Changes will be saved persistently.",
+            titleLabel: "Day Title",
+            morningLabel: "🌅 Morning Activities",
+            afternoonLabel: "☀️ Afternoon Activities",
+            eveningLabel: "🌙 Evening Activities",
+            tipsLabel: "💡 Tip of the Day / Tips",
+            charCount: "characters",
+            saveBtn: "Save Changes",
+            resetBtn: "🔄 Reset to Original AI",
+            cancelBtn: "Cancel",
+            confirmReset: "Are you sure you want to reset the fields to the original values?",
+            dbError: "Error loading data from the database.",
+            missingIdError: "Trip ID is missing from the URL.",
+            noServerData: "Could not retrieve data from the server.",
+            dbSaveSuccess: "💾 Changes saved successfully to the MySQL database!",
+            localSaveSuccess: "💾 Saved locally! (The server returned an error, but data was stored in your browser)",
+            defaultMorning: "Breakfast at the hotel.",
+            defaultAfternoon: "Sightseeing.",
+            defaultEvening: "Traditional dinner.",
+            defaultTips: "Follow the planned schedule!",
+            defaultTitle: "Local exploration"
+        }
+    }[lang] || { ro: {} };
+
     useEffect(() => {
         let isMounted = true;
 
@@ -28,13 +87,13 @@ export default function EditDay() {
                 setError(null);
 
                 if (!id) {
-                    throw new Error("ID-ul călătoriei lipsește din URL.");
+                    throw new Error(localLabels.missingIdError);
                 }
 
                 const tripData = await getTrip(id);
 
                 if (!tripData) {
-                    throw new Error("Nu s-au putut prelua datele de la server.");
+                    throw new Error(localLabels.noServerData);
                 }
 
                 let currentDay = null;
@@ -57,7 +116,8 @@ export default function EditDay() {
                 if (!currentDay && tripData.days && Array.isArray(tripData.days)) {
                     currentDay = tripData.days.find(
                         (d) => (d.id && d.id.toString() === dayId.toString()) ||
-                            (d.dayNumber && d.dayNumber.toString() === dayId.toString())
+                            (d.dayNumber && d.dayNumber.toString() === dayId.toString()) ||
+                            (d.day_number && d.day_number.toString() === dayId.toString())
                     );
                 }
 
@@ -65,11 +125,11 @@ export default function EditDay() {
                     currentDay = {
                         id: dayId,
                         dayNumber: parseInt(dayId),
-                        title: `Ziua ${dayId}: Explorare locală`,
-                        morning: "Mic dejun la hotel.",
-                        afternoon: "Vizitare obiective.",
-                        evening: "Cină tradițională.",
-                        tip_of_the_day: "Urmează programul planificat!"
+                        title: `Ziua ${dayId}: ${localLabels.defaultTitle}`,
+                        morning: localLabels.defaultMorning,
+                        afternoon: localLabels.defaultAfternoon,
+                        evening: localLabels.defaultEvening,
+                        tip_of_the_day: localLabels.defaultTips
                     };
                 }
 
@@ -92,7 +152,7 @@ export default function EditDay() {
             } catch (err) {
                 console.error(err);
                 if (isMounted) {
-                    setError("Eroare la încărcarea datelor din baza de date.");
+                    setError(localLabels.dbError);
                 }
             } finally {
                 if (isMounted) {
@@ -106,11 +166,11 @@ export default function EditDay() {
         return () => {
             isMounted = false;
         };
-    }, [id, dayId]);
+    }, [id, dayId, lang]);
 
     const handleResetToOriginal = () => {
         if (originalData) {
-            const confirmReset = window.confirm("Sigur vrei să resetezi câmpurile la valorile originale?");
+            const confirmReset = window.confirm(localLabels.confirmReset);
             if (confirmReset) {
                 setTitle(originalData.title);
                 setMorning(originalData.morning);
@@ -160,7 +220,7 @@ export default function EditDay() {
                 localSavedActs[dayId] = updatedDayInfo;
                 localStorage.setItem(`trip_activities_${id}`, JSON.stringify(localSavedActs));
 
-                alert("💾 Modificările au fost salvate cu succes în baza de date MySQL!");
+                alert(localLabels.dbSaveSuccess);
                 navigate(`/trips/${id}`);
             } else {
                 throw new Error("Backend refuză salvarea.");
@@ -173,119 +233,162 @@ export default function EditDay() {
             localSavedActs[dayId] = updatedDayInfo;
             localStorage.setItem(`trip_activities_${id}`, JSON.stringify(localSavedActs));
 
-            alert("💾 Salvat local cu succes! (Serverul a dat o eroare, dar datele au fost reținute în browser)");
+            alert(localLabels.localSaveSuccess);
             navigate(`/trips/${id}`);
         }
     };
 
-    if (loading) return <div style={{ color: '#fff', padding: '40px', textAlign: 'center', fontSize: '1.2rem' }}>Se încarcă...</div>;
-    if (error) return <div style={{ color: '#ff8a80', padding: '40px', textAlign: 'center' }}>⚠️ {error}</div>;
+    if (loading) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Loading..."}</h2></div>;
+    if (error) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#ff8a80' }}><h2>⚠️ {error}</h2></div>;
 
     return (
-        <div style={{ padding: '24px', maxWidth: '800px', margin: '0 auto', color: '#fff', backgroundColor: '#0a1210', minHeight: '100vh', boxSizing: 'border-box' }}>
+        <div
+            className="app-canvas"
+            style={{
+                paddingTop: '140px',
+                paddingBottom: '120px', // Spatiu de protectie pentru footer
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                position: 'relative',  // Fixeaza footer-ul in relatie cu acest div
+                minHeight: '100vh',     // Impinge footer-ul complet la fundul ecranului
+                boxSizing: 'border-box'
+            }}
+        >
+            <div className="form-card" style={{ width: '90%', maxWidth: '750px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-            <button
-                type="button"
-                onClick={() => navigate(`/trips/${id}`)}
-                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', marginBottom: '30px', fontWeight: 'bold' }}
-            >
-                ← Înapoi la Trip
-            </button>
-
-            <h2 style={{ fontSize: '1.8rem', marginBottom: '10px', color: '#ffcc00' }}>
-                ✏️ Editează Activitățile — Ziua {dayId}
-            </h2>
-            <p style={{ color: '#a0a0a0', marginBottom: '30px' }}>
-                Modificările vor fi stocate persistent.
-            </p>
-
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ fontWeight: 'bold', color: '#00adb5' }}>Titlu Zi</label>
-                    <input
-                        type="text"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '1rem' }}
-                    />
-                </div>
-
-                {/* Morning */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ fontWeight: 'bold', color: '#ffb300' }}>🌅 Morning Activities</label>
-                    <textarea
-                        rows="3"
-                        value={morning}
-                        onChange={(e) => setMorning(e.target.value)}
-                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
-                    />
-                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{morning.length} caractere</span>
-                </div>
-
-                {/* Afternoon */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ fontWeight: 'bold', color: '#29b6f6' }}>☀️ Afternoon Activities</label>
-                    <textarea
-                        rows="3"
-                        value={afternoon}
-                        onChange={(e) => setAfternoon(e.target.value)}
-                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
-                    />
-                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{afternoon.length} caractere</span>
-                </div>
-
-                {/* Evening */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ fontWeight: 'bold', color: '#ab47bc' }}>🌙 Evening Activities</label>
-                    <textarea
-                        rows="3"
-                        value={evening}
-                        onChange={(e) => setEvening(e.target.value)}
-                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
-                    />
-                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{evening.length} caractere</span>
-                </div>
-
-                {/* Tips */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ fontWeight: 'bold', color: '#94a3b8' }}>💡 Tip of the Day / Tips</label>
-                    <textarea
-                        rows="2"
-                        value={tips}
-                        onChange={(e) => setTips(e.target.value)}
-                        style={{ backgroundColor: '#162421', border: '1px solid #2a3d3a', color: '#fff', padding: '12px', borderRadius: '6px', fontSize: '0.95rem', resize: 'vertical' }}
-                    />
-                    <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: '#64748b' }}>{tips.length} caractere</span>
-                </div>
-
-                {/* Butoane */}
-                <div style={{ display: 'flex', gap: '15px', marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px' }}>
-                    <button
-                        type="submit"
-                        style={{ backgroundColor: '#00adb5', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
-                    >
-                        Save Changes
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={handleResetToOriginal}
-                        style={{ backgroundColor: 'transparent', color: '#ffcc00', border: '1px solid #ffcc00', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
-                    >
-                        🔄 Reset to Original AI
-                    </button>
-
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '15px', marginBottom: '5px' }}>
+                    <div>
+                        <h2 style={{ fontSize: '1.6rem', color: '#fff', textTransform: 'none', letterSpacing: 'normal', fontFamily: 'inherit' }}>
+                            {localLabels.editTitle} {dayId}
+                        </h2>
+                        <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: '4px' }}>{localLabels.editSubtitle}</p>
+                    </div>
                     <button
                         type="button"
                         onClick={() => navigate(`/trips/${id}`)}
-                        style={{ backgroundColor: 'transparent', color: '#ef4444', border: '1px solid #ef4444', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem', marginLeft: 'auto' }}
+                        style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px 16px', borderRadius: '20px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 'bold' }}
                     >
-                        Cancel
+                        {localLabels.backBtn}
                     </button>
                 </div>
 
-            </form>
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontWeight: '600', color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.titleLabel}</label>
+                        <input
+                            type="text"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                        />
+                    </div>
+
+                    {/* Morning */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontWeight: '600', color: '#ffa000', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.morningLabel}</label>
+                        <textarea
+                            rows="3"
+                            value={morning}
+                            onChange={(e) => setMorning(e.target.value)}
+                            style={{ resize: 'vertical' }}
+                        />
+                        <span style={{ alignSelf: 'flex-end', fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{morning.length} {localLabels.charCount}</span>
+                    </div>
+
+                    {/* Afternoon */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontWeight: '600', color: '#00bcd4', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.afternoonLabel}</label>
+                        <textarea
+                            rows="3"
+                            value={afternoon}
+                            onChange={(e) => setAfternoon(e.target.value)}
+                            style={{ resize: 'vertical' }}
+                        />
+                        <span style={{ alignSelf: 'flex-end', fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{afternoon.length} {localLabels.charCount}</span>
+                    </div>
+
+                    {/* Evening */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontWeight: '600', color: '#9c27b0', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.eveningLabel}</label>
+                        <textarea
+                            rows="3"
+                            value={evening}
+                            onChange={(e) => setEvening(e.target.value)}
+                            style={{ resize: 'vertical' }}
+                        />
+                        <span style={{ alignSelf: 'flex-end', fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{evening.length} {localLabels.charCount}</span>
+                    </div>
+
+                    {/* Tips */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontWeight: '600', color: '#14b8a6', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.tipsLabel}</label>
+                        <textarea
+                            rows="2"
+                            value={tips}
+                            onChange={(e) => setTips(e.target.value)}
+                            style={{ resize: 'vertical' }}
+                        />
+                        <span style={{ alignSelf: 'flex-end', fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{tips.length} {localLabels.charCount}</span>
+                    </div>
+
+                    {/* Butoane de control */}
+                    <div style={{ display: 'flex', gap: '15px', marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
+                        <button type="submit" className="search-submit-btn" style={{ height: '45px', padding: '0 30px' }}>
+                            {localLabels.saveBtn}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleResetToOriginal}
+                            style={{ background: 'transparent', border: '1px solid #dfc491', color: '#dfc491', padding: '0 20px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 'bold', transition: 'all 0.2s' }}
+                        >
+                            {localLabels.resetBtn}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/trips/${id}`)}
+                            style={{ background: 'transparent', border: '1px solid #ef4444', color: '#ef4444', padding: '0 20px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 'bold', marginLeft: 'auto', transition: 'all 0.2s' }}
+                        >
+                            {localLabels.cancelBtn}
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+
+            {/* Float Social Media */}
+            <div className="side-social-bar">
+                <a href="https://facebook.com" target="_blank" rel="noreferrer">𝕗</a>
+                <a href="https://instagram.com" target="_blank" rel="noreferrer">📷</a>
+                <a href="https://twitter.com" target="_blank" rel="noreferrer">🐦</a>
+            </div>
+
+            {/* Componenta Footer blocată constant pe fundul paginii */}
+            <footer
+                className="app-footer"
+                style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    width: '100%',
+                    boxSizing: 'border-box'
+                }}
+            >
+                <div>© 2026 TripPlanner. Toate drepturile rezervate.</div>
+                <div>
+                    Ai nevoie de ajutor?
+                    <a
+                        href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@travelplanner.ro&su=Ajutor%20TravelPlanner&body=Salut,%20am%20nevoie%20de%20ajutor%20cu%20aplicatia."
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="footer-link"
+                        style={{ marginLeft: '10px' }}
+                    >
+                        📧 Trimite email
+                    </a>
+                </div>
+            </footer>
         </div>
     );
 }

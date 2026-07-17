@@ -1,87 +1,207 @@
-import React from 'react';
-import {
-    BrowserRouter as Router, Routes, Route
+/* ==========================================================================
+   1. STRUCTURA GLOBALĂ A APLICAȚIEI (Așezare Layout & Sizing)
+   ========================================================================== */
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100vh;
+    background-color: #0e1011; /* Fundalul închis la culoare al întregii aplicații */
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #ffffff;
+    overflow-x: hidden;
 }
 
-from 'react-router-dom';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Places from './pages/Places';
-import TripDetail from './pages/TripDetail';
-import EditDay from './pages/EditDay';
-import NewTrip from './pages/NewTrip';
-import PrivateRoute from './components/PrivateRoute';
-import Navbar from './components/Navbar';
-
-export default function App() {
-    return (
-        <Router>
-            <div className="app-container">
-                <div className="main-content">
-                    <Navbar />
-                    <Routes>
-                        {/* RUTE PUBLICE */}
-                        <Route path="/login" element={<Login />} />
-                        <Route path="/register" element={<Register />} />
-
-                        {/* RUTE PROTEJATE (PREMIUM) */}
-                        <Route path="/dashboard" element={
-                            <PrivateRoute>
-                                <Dashboard />
-                            </PrivateRoute>
-                        } />
-
-                        {/* Vizualizare Detalii Călătorie */}
-                        <Route path="/trips/:id" element={
-                            <PrivateRoute>
-                                <TripDetail />
-                            </PrivateRoute>
-                        } />
-
-                        {/* Editare Activități pe Zile - Rută optimizată și flexibilă */}
-                        <Route path="/trips/:id/edit-day/:dayId" element={
-                            <PrivateRoute>
-                                <EditDay />
-                            </PrivateRoute>
-                        } />
-
-                        <Route path="/trips/create" element={
-                            <PrivateRoute>
-                                <NewTrip />
-                            </PrivateRoute>
-                        } />
-
-                        <Route path="/places" element={
-                            <PrivateRoute>
-                                <Places />
-                            </PrivateRoute>
-                        } />
-
-                        {/* Redirecționare implicită */}
-                        <Route path="*" element={<Login />} />
-                    </Routes>
-                </div>
-
-                <footer className="app-footer">
-                    <div className="footer-content">
-                        <span className="footer-text">
-                            © {new Date().getFullYear()} TripPlanner.
-                        </span>
-                        <div className="footer-support">
-                            <span>Ai nevoie de ajutor?</span>
-                            <a
-                                href="https://mail.google.com/mail/?view=cm&fs=1&to=suport@tripplanner.com&su=Ajutor%20TripPlanner"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="footer-link"
-                            >
-                                ✉️ Trimite e-mail via Gmail
-                            </a>
-                        </div>
-                    </div>
-                </footer>
-            </div>
-        </Router>
-    );
+/* Containerul principal trimis de tine în App.jsx */
+.app-container {
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
 }
+
+/* Zona de conținut care lasă loc jos pentru Footer absolut */
+.main-content {
+    flex: 1;
+    width: 100%;
+    padding-bottom: 80px; /* Lasă spațiu de siguranță pentru înălțimea footerului */
+    box-sizing: border-box;
+}
+
+/* Canvas-ul principal cu imaginea de fundal (marea/plaja) centrată */
+.app-canvas {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 1200px; /* Dimensiunea canvas-ului central */
+    margin: 0 auto;
+    min-height: calc(100vh - 60px);
+    padding: 140px 20px 120px 20px;
+    box-sizing: border-box;
+    position: relative;
+}
+
+/* ==========================================================================
+   2. ELEMENTE DE DESIGN (Carduri, Formulare Orizontale & Titluri)
+   ========================================================================== */
+
+/* Cardurile elegante închise la culoare (pe care le folosești pe pagini) */
+.form-card {
+    background: rgba(21, 24, 26, 0.6) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 30px;
+    box-sizing: border-box;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+/* Bara orizontală albă (Macheta folosită la adăugări și autentificare) */
+.search-horizontal-bar {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 10px 15px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    box-sizing: border-box;
+    margin-bottom: 30px;
+}
+
+.search-field-segment {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+    .search-field-segment label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .search-field-segment input {
+        border: none;
+        outline: none;
+        font-size: 1rem;
+        color: #1e293b;
+        background: transparent;
+        width: 100%;
+    }
+
+/* Butonul principal de trimitere (verde/turcoaz) */
+.search-submit-btn {
+    background: #00adb5;
+    color: #ffffff;
+    border: none;
+    padding: 12px 24px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+    .search-submit-btn:hover {
+        background: #008c94;
+        transform: translateY(-1px);
+    }
+
+    .search-submit-btn:disabled {
+        background: #64748b;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+/* Titlurile mari de pe ecrane */
+.main-travel-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4rem;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    margin: 0;
+    text-transform: uppercase;
+}
+
+.page-title-compact {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.5rem;
+    color: #ffffff;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+/* ==========================================================================
+   3. BARA SOCIAL MEDIA DREAPTA (Clean & Functional)
+   ========================================================================== */
+.side-social-bar, .side-social-bar-local {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+    align-items: center;
+    padding: 30px 12px;
+    background: rgba(21, 28, 32, 0.95);
+    border-top-left-radius: 16px;
+    border-bottom-left-radius: 16px;
+    width: 45px;
+    box-sizing: border-box;
+    box-shadow: -4px 0 15px rgba(0,0,0,0.3);
+    pointer-events: auto; /* Permite click-urile pe iconițe obligatoriu */
+}
+
+    /* Stilul link-urilor din interiorul barei sociale */
+    .side-social-bar a, .side-social-bar-local a {
+        color: #ffffff !important;
+        text-decoration: none !important;
+        font-size: 1.4rem;
+        display: block;
+        cursor: pointer;
+        transition: transform 0.2s ease-in-out;
+    }
+
+        /* Efect discret la trecerea mouse-ului */
+        .side-social-bar a:hover, .side-social-bar-local a:hover {
+            transform: scale(1.18);
+        }
+
+/* ==========================================================================
+   4. APARTAMENT FOOTER (Fixat regulamentar la bază)
+   ========================================================================== */
+.app-footer {
+    background-color: #111416;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    color: #94a3b8;
+    font-size: 0.85rem;
+    z-index: 10;
+}
+
+.footer-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    height: 60px;
+    padding: 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+}
+
+.footer-link {
+    color: #00adb5;
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.2s;
+}
+
+    .footer-link:hover {
+        color: #008c94;
+        text-decoration: underline;
+    }

@@ -1,96 +1,103 @@
 ﻿import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { register } from '../api/auth';
+import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { TEXTS } from '../constants/texts';
 
 export default function Register() {
-    // 1. Definim state-urile pentru fiecare input din formular
-    const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+
     const navigate = useNavigate();
+    const { register } = useAuth();
+    const { lang } = useLanguage();
+    const t = TEXTS[lang] || TEXTS.ro;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
 
-        // Validare simplă pe frontend
-        if (!name.trim() || !email.trim() || !password.trim()) {
-            setError('Toate campurile sunt obligatorii.');
-            return;
+        if (password !== confirmPassword) {
+            return setError(lang === 'ro' ? 'Parolele nu coincid.' : 'Passwords do not match.');
         }
 
+        setLoading(true);
         try {
-            // 2. Trimitem exact obiectul pe care îl așteaptă funcția ta din auth.js
-            const userData = {
-                name: name.trim(),
-                email: email.trim(),
-                password: password.trim()
-            };
-
-            await register(userData);
-
-            alert('Cont creat cu succes!');
-            navigate('/login');
+            await register(email, password);
+            navigate('/dashboard');
         } catch (err) {
-            console.error("Eroare la înregistrare:", err);
-            setError(err.message || 'Eroare la înregistrare. Încearcă din nou.');
+            setError(err.message || 'Eroare la crearea contului.');
+        } finally {
+            setLoading(false);
         }
     };
 
     return (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#0f172a' }}>
-            <div style={{ background: '#1e293b', padding: '40px', borderRadius: '12px', width: '100%', maxWidth: '400px' }}>
-                <h2 style={{ color: '#fff', textAlign: 'center', marginBottom: '20px' }}>Creare Cont</h2>
-                <p style={{ color: '#cbd5e1', textAlign: 'center', fontSize: '0.9rem', marginBottom: '20px' }}>Planifică-ți aventura de vis chiar astăzi!</p>
+        <div
+            className="app-canvas"
+            style={{
+                justifyContent: 'center',
+                alignItems: 'center',
+                position: 'relative',
+                minHeight: '100vh',
+                boxSizing: 'border-box'
+            }}
+        >
+            <h1 className="page-title-compact">{lang === 'ro' ? "ÎNREGISTRARE" : "REGISTER"}</h1>
 
-                {error && (
-                    <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid #ef4444', color: '#ef4444', padding: '10px', borderRadius: '6px', marginBottom: '20px', textAlign: 'center', fontSize: '0.9rem' }}>
-                        {error}
-                    </div>
-                )}
+            <form onSubmit={handleSubmit} className="search-horizontal-bar" style={{ flexDirection: 'column', padding: '30px', gap: '20px', maxWidth: '400px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+                {error && <p style={{ color: '#e53e3e', textAlign: 'center' }}>{error}</p>}
 
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                        <label style={{ color: '#cbd5e1', fontSize: '0.85rem', fontWeight: 'bold' }}>NUME COMPLET</label>
-                        <input
-                            type="text"
-                            placeholder="George Munteanu"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff' }}
-                        />
-                    </div>
+                <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
+                    <label>EMAIL</label>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                        <label style={{ color: '#cbd5e1', fontSize: '0.85rem', fontWeight: 'bold' }}>EMAIL</label>
-                        <input
-                            type="email"
-                            placeholder="mnt1@gmail.com"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff' }}
-                        />
-                    </div>
+                <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
+                    <label>{lang === 'ro' ? "PAROLĂ" : "PASSWORD"}</label>
+                    <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                        <label style={{ color: '#cbd5e1', fontSize: '0.85rem', fontWeight: 'bold' }}>PAROLĂ</label>
-                        <input
-                            type="password"
-                            placeholder="••••••••••••"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff' }}
-                        />
-                    </div>
+                <div className="search-field-segment" style={{ borderRight: 'none' }}>
+                    <label>{lang === 'ro' ? "CONFIRMĂ PAROLA" : "CONFIRM PASSWORD"}</label>
+                    <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                </div>
 
-                    <button
-                        type="submit"
-                        style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}
-                    >
-                        Înregistrare
-                    </button>
-                </form>
+                <button type="submit" className="search-submit-btn">
+                    {loading ? "..." : (lang === 'ro' ? "CREEAZĂ CONT" : "CREATE ACCOUNT")}
+                </button>
+
+                <p style={{ textAlign: 'center', color: '#1e293b', fontSize: '0.9rem' }}>
+                    {lang === 'ro' ? "Ai deja cont?" : "Already have an account?"} <Link to="/login">{lang === 'ro' ? "Conectează-te" : "Login"}</Link>
+                </p>
+            </form>
+
+            {/* 🌟 Bara Socială - Aliniată absolut pe marginea dreaptă a canvas-ului de Register */}
+            <div
+                style={{
+                    position: 'absolute',
+                    right: '0px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    zIndex: 99,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '25px',
+                    alignItems: 'center',
+                    padding: '30px 12px',
+                    background: 'rgba(21, 28, 32, 0.95)',
+                    borderTopLeftRadius: '16px',
+                    borderBottomLeftRadius: '16px',
+                    width: '45px',
+                    boxSizing: 'border-box'
+                }}
+            >
+                <a href="https://facebook.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: '#none', fontSize: '1.4rem' }}>𝕗</a>
+                <a href="https://instagram.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: '#none', fontSize: '1.4rem' }}>📷</a>
+                <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: '#none', fontSize: '1.4rem' }}>🐦</a>
             </div>
         </div>
     );

@@ -1,143 +1,111 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getTrips, deleteTrip } from '../api/trips';
-import { TEXTS } from '../constants/texts'; // Importăm constantele
+import { useLanguage } from '../context/LanguageContext';
+import { TEXTS } from '../constants/texts';
 
 export default function Dashboard() {
     const navigate = useNavigate();
-    const location = useLocation();
+    const { lang } = useLanguage();
+    const t = TEXTS[lang] || TEXTS.ro;
+
     const [trips, setTrips] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
 
-    const loadAllTrips = async () => {
-        try {
-            setLoading(true);
-            const data = await getTrips();
-            const normalizedTrips = Array.isArray(data) ? data : [];
-
-            // 🔄 ALINIERE STATUS: Sincronizăm statusul cu cel salvat local în caz de fallback local
-            const updatedTrips = normalizedTrips.map(t => {
-                const localStatus = localStorage.getItem(`trip_status_${t.id}`);
-                if (localStatus === 'generated') {
-                    return { ...t, status: 'generated' };
-                }
-                return t;
-            });
-
-            setTrips(updatedTrips);
-        } catch (err) {
-            console.error(err);
-            setError(TEXTS.MESSAGES.ERROR_LOAD_TRIPS);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadAllTrips();
-    }, [location.key]);
-
-    const handleDelete = async (id) => {
-        if (!window.confirm(TEXTS.MESSAGES.CONFIRM_DELETE)) return;
-        try {
-            await deleteTrip(id);
-            // Ștergem și statusul salvat local dacă existat
-            localStorage.removeItem(`trip_status_${id}`);
-            setTrips(trips.filter(t => t.id !== id));
-        } catch (err) {
-            alert(TEXTS.MESSAGES.ERROR_DELETE_TRIP);
-        }
+    const formatDate = (dateString) => {
+        if (!dateString) return '';
+        return dateString.split('T')[0];
     };
 
     const totalTrips = trips.length;
-    const uniqueDestinations = new Set(trips.map(t => t.destination?.trim().toLowerCase()).filter(Boolean)).size;
-
-    // Calculăm zilele luând în calcul și fallback-ul de test (dacă are statusul forțat local)
-    const totalDays = trips.reduce((sum, t) => {
-        const localStatus = localStorage.getItem(`trip_status_${t.id}`);
-        if (localStatus === 'generated') {
-            return sum + (t.days && t.days.length > 0 ? t.days.length : 2); // Fallback-ul are implicit 2 zile de test
-        }
-        return sum + (Array.isArray(t.days) ? t.days.length : 0);
+    const totalDays = trips.reduce((sum, trip) => {
+        if (trip.days && Array.isArray(trip.days)) return sum + trip.days.length;
+        return sum + 1;
     }, 0);
+    const uniqueLocations = new Set(trips.map(t => t.destination?.trim().toLowerCase())).size;
+
+    useEffect(() => {
+        const loadDashboardData = async () => {
+            try {
+                setLoading(true);
+                const data = await getTrips();
+                setTrips(Array.isArray(data) ? data : []);
+            } catch (err) {
+                console.error("Eroare la încărcarea călătoriilor:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadDashboardData();
+    }, []);
+
+    const handleDelete = async (id) => {
+        if (window.confirm(t.MESSAGES?.CONFIRM_DELETE || "Sigur doriți să ștergeți?")) {
+            try {
+                await deleteTrip(id);
+                setTrips(prev => prev.filter(trip => trip._id !== id && trip.id !== id));
+            } catch (err) {
+                alert(t.MESSAGES?.ERROR_DELETE_TRIP || "Eroare.");
+            }
+        }
+    };
+
+    if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Loading..."}</h2></div>;
 
     return (
-        <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto', color: '#fff' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-                <h2 style={{ fontSize: '1.8rem', fontWeight: 'bold' }}>{TEXTS.LABELS.TRIP_PLANNER_DASHBOARD}</h2>
+        <div className="app-canvas" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+
+            <div style={{ textAlign: 'center', marginBottom: '30px', padding: '0 20px', marginTop: '40px' }}>
+                <h1 className="main-travel-title">TRAVEL</h1>
+                <p className="main-travel-subtitle">{lang === 'ro' ? "Descoperă destinații noi." : "Discover new destinations."}</p>
             </div>
 
-            {/* CELE 3 CHENARE STATISTICI */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '30px' }}>
-                <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
-                    <p style={{ margin: '0 0 5px 0', color: '#cbd5e1', fontSize: '0.9rem', textTransform: 'uppercase' }}>{TEXTS.LABELS.TOTAL_TRIPS}</p>
-                    <h3 style={{ margin: '0', fontSize: '2rem', color: '#00adb5' }}>{totalTrips}</h3>
+            <div className="search-horizontal-bar">
+                <div className="search-field-segment" onClick={() => navigate('/trips/create')} style={{ cursor: 'pointer' }}>
+                    <label>Planifică</label>
+                    <div style={{ color: '#00adb5', fontWeight: 'bold' }}>➕ {lang === 'ro' ? "Adaugă Călătorie" : "Add Trip"}</div>
                 </div>
-                <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
-                    <p style={{ margin: '0 0 5px 0', color: '#cbd5e1', fontSize: '0.9rem', textTransform: 'uppercase' }}>{TEXTS.LABELS.UNIQUE_LOCATIONS}</p>
-                    <h3 style={{ margin: '0', fontSize: '2rem', color: '#4caf50' }}>{uniqueDestinations}</h3>
-                </div>
-                <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
-                    <p style={{ margin: '0 0 5px 0', color: '#cbd5e1', fontSize: '0.9rem', textTransform: 'uppercase' }}>{TEXTS.LABELS.TOTAL_DAYS}</p>
-                    <h3 style={{ margin: '0', fontSize: '2rem', color: '#ffa000' }}>{totalDays}</h3>
-                </div>
+                <div className="search-field-segment"><label>Total Călătorii</label><div style={{ fontWeight: '800' }}>{totalTrips}</div></div>
+                <div className="search-field-segment"><label>Locații Unice</label><div style={{ fontWeight: '800' }}>{uniqueLocations}</div></div>
+                <div className="search-field-segment"><label>Total Zile</label><div style={{ fontWeight: '800' }}>{totalDays}</div></div>
+                <button className="search-submit-btn" onClick={() => navigate('/places')}>LOCURI</button>
             </div>
 
-            {/* NAVIGARE CORECTĂ: Trimitem la /new-trip (ruta securizată fără coliziuni) */}
-            <button
-                onClick={() => navigate('/new-trip')}
-                style={{ width: '100%', padding: '15px', background: '#00adb5', border: 'none', color: '#fff', fontWeight: 'bold', borderRadius: '8px', fontSize: '1.1rem', cursor: 'pointer', marginBottom: '30px' }}
-            >
-                {TEXTS.BUTTONS.PLAN_NEW_TRIP}
-            </button>
-
-            {loading ? (
-                <p style={{ textAlign: 'center' }}>{TEXTS.LABELS.LOADING}</p>
-            ) : error ? (
-                <p style={{ color: '#ff8a80', textAlign: 'center' }}>{error}</p>
-            ) : trips.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-                    {trips.map((t) => (
-                        <div key={t.id} style={{
-                            background: 'rgba(255, 255, 255, 0.05)',
-                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                            borderRadius: '16px',
-                            padding: '24px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            minHeight: '180px'
-                        }}>
+            <div style={{ padding: '0 50px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '25px', flex: 1 }}>
+                {trips.map((trip) => {
+                    const tripId = trip._id || trip.id;
+                    return (
+                        <div key={tripId} className="form-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div>
-                                <h3 style={{ margin: '0 0 8px 0', fontSize: '1.3rem' }}>✈️ {t.destination}</h3>
-                                <p style={{ margin: '0', color: '#cbd5e1', fontSize: '0.95rem' }}>
-                                    {TEXTS.LABELS.STATUS} <strong style={{ color: t.status === 'generated' ? '#4caf50' : '#ffa000' }}>
-                                        {t.status || 'draft'}
-                                    </strong>
-                                </p>
+                                <h3 style={{ color: '#fff' }}>✈️ {trip.destination}</h3>
+                                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>📅 {formatDate(trip.start_date)} — {formatDate(trip.end_date)}</p>
                             </div>
-
-                            <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
-                                <button
-                                    onClick={() => navigate(`/trips/${t.id}`)}
-                                    style={{ flex: 1, padding: '10px', background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
-                                >
-                                    {TEXTS.BUTTONS.VIEW}
-                                </button>
-                                <button
-                                    onClick={() => handleDelete(t.id)}
-                                    style={{ padding: '10px 16px', background: '#ff8a80', border: 'none', color: '#fff', borderRadius: '8px', cursor: 'pointer' }}
-                                >
-                                    {TEXTS.BUTTONS.DELETE}
-                                </button>
+                            <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                                <button onClick={() => navigate(`/trips/${tripId}`)} style={{ flex: 2, background: '#00adb5', color: '#fff', border: 'none', padding: '10px' }}>DETALII</button>
+                                <button onClick={() => handleDelete(tripId)} style={{ flex: 1, background: '#ef4444', color: '#fff', border: 'none', padding: '10px' }}>🗑️</button>
                             </div>
                         </div>
-                    ))}
-                </div>
-            ) : (
-                <p style={{ textAlign: 'center', color: '#cbd5e1', fontStyle: 'italic' }}>Nicio călătorie salvată.</p>
-            )}
+                    );
+                })}
+            </div>
+
+            {/* 🌟 REPARATĂ: Acum stă fixată corect în dreapta ecranului pe Dashboard */}
+            <div
+                className="side-social-bar"
+                style={{
+                    position: 'fixed',
+                    right: '0px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    zIndex: 999999
+                }}
+            >
+                <a href="https://facebook.com" target="_blank" rel="noreferrer">𝕗</a>
+                <a href="https://instagram.com" target="_blank" rel="noreferrer">📷</a>
+                <a href="https://twitter.com" target="_blank" rel="noreferrer">🐦</a>
+            </div>
+
+            
         </div>
     );
 }

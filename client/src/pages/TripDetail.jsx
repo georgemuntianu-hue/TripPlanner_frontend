@@ -1,7 +1,7 @@
-// Cale salvare: client/src/pages/TripDetail.jsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { getTrip } from '../api/trips';
+import { getTrip, generateItinerary } from '../api/trips';
+import { useLanguage } from '../context/LanguageContext';
 import { TEXTS } from '../constants/texts';
 import DayCard from '../components/DayCard';
 
@@ -10,12 +10,16 @@ export default function TripDetail() {
     const navigate = useNavigate();
     const location = useLocation();
 
+    const context = useLanguage();
+    const lang = context ? context.lang : 'ro';
+    const t = TEXTS[lang] || TEXTS.ro;
+
     const [trip, setTrip] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isGenerating, setIsGenerating] = useState(false);
+    const [apiError, setApiError] = useState(null);
 
-    // State pentru locurile salvate în MySQL (tabela `places`)
     const [savedPlaces, setSavedPlaces] = useState({});
 
     const loadTripData = async () => {
@@ -23,15 +27,12 @@ export default function TripDetail() {
             setLoading(true);
             const token = localStorage.getItem('token');
 
-            // 1. Încărcăm detaliile călătoriei și zilele (tabela `days`) din backend
             const data = await getTrip(id);
 
-            // Fallback în caz că nu există deloc zile generate sau e Draft
             if (!data.days || data.days.length === 0) {
                 data.days = [];
             }
 
-            // Verificăm dacă statusul a fost salvat ca 'generated' local de urgență
             const localStatus = localStorage.getItem(`trip_status_${id}`);
             if (localStatus === 'generated') {
                 data.status = 'generated';
@@ -39,7 +40,6 @@ export default function TripDetail() {
 
             setTrip(data);
 
-            // 2. Încărcăm locurile din MySQL (tabela `places`) asociate acestui `trip_id`
             const response = await fetch(`http://localhost:3001/api/places?trip_id=${id}`, {
                 method: 'GET',
                 headers: {
@@ -50,7 +50,6 @@ export default function TripDetail() {
             if (response.ok) {
                 const dbPlaces = await response.json();
 
-                // Organizăm locațiile în funcție de numărul zilei
                 const placesByDay = {};
                 dbPlaces.forEach(p => {
                     const dNum = p.day_number || 1;
@@ -64,7 +63,7 @@ export default function TripDetail() {
 
         } catch (err) {
             console.error("Eroare la loadTripData:", err);
-            setError("Nu s-a putut încărca călătoria.");
+            setError(t.MESSAGES.LOAD_ERROR);
         } finally {
             setLoading(false);
         }
@@ -74,7 +73,6 @@ export default function TripDetail() {
         if (id) loadTripData();
     }, [id, location]);
 
-    // 3. Salvează un loc nou în tabela `places` din MySQL
     const handleSavePlace = async (dayNumber, placeName) => {
         try {
             const token = localStorage.getItem('token');
@@ -95,7 +93,6 @@ export default function TripDetail() {
             if (response.ok) {
                 const newPlace = await response.json();
 
-                // Actualizăm starea locală din React
                 setSavedPlaces(prev => ({
                     ...prev,
                     [dayNumber]: [...(prev[dayNumber] || []), { id: newPlace.id, name: placeName }]
@@ -105,11 +102,10 @@ export default function TripDetail() {
             }
         } catch (err) {
             console.error(err);
-            alert("⚠️ Nu s-a putut salva locația în MySQL.");
+            alert(t.MESSAGES.SAVE_PLACE_ERROR);
         }
     };
 
-    // 4. Șterge un loc din tabela `places` din MySQL folosind ID-ul primar
     const handleDeletePlace = async (dayNumber, placeId, indexInArray) => {
         try {
             const token = localStorage.getItem('token');
@@ -133,14 +129,13 @@ export default function TripDetail() {
             }
         } catch (err) {
             console.error(err);
-            alert("⚠️ Nu s-a putut șterge locația.");
+            alert(t.MESSAGES.DELETE_PLACE_ERROR);
         }
     };
 
-    // Calculăm numărul total de zile în mod sigur
     const startDateRaw = trip?.start_date || trip?.startDate;
     const endDateRaw = trip?.end_date || trip?.endDate;
-    let totalDays = 6; // Fallback pe 6 zile
+    let totalDays = 6;
 
     if (startDateRaw && endDateRaw) {
         const sDate = new Date(startDateRaw);
@@ -151,81 +146,35 @@ export default function TripDetail() {
         }
     }
 
-    // 5. Generează itinerariul cu forțare vizuală pe ecran chiar dacă crapă serverul SQL!
-    const handleGenerateAI = async () => {
-        setIsGenerating(true);
-        console.log("S-a pornit handleGenerateAI!");
+    const handleGenerate = async () => {
+        const hasExistingDays = trip && trip.days && trip.days.length > 0;
+        const isAlreadyGenerated = trip && trip.status === 'generated';
 
-        // Pregătim datele mock pentru ecran de urgență în caz că pică request-ul
-        const fallbackDays = [];
-        for (let i = 1; i <= totalDays; i++) {
-            fallbackDays.push({
-                id: i,
-                dayNumber: i,
-                title: `Ziua ${i}: Plan de explorare`,
-                morning: "Mic dejun la hotel și pregătirea traseului.",
-                afternoon: "Vizitarea principalelor atracții turistice din zonă.",
-                evening: "Cină la un restaurant tradițional și plimbare relaxantă.",
-                tip_of_the_day: "Asigură-te că ai încălțăminte comodă!"
-            });
+        if (isAlreadyGenerated || hasExistingDays) {
+            const confirmRegenerate = window.confirm(t.MESSAGES.CONFIRM_REGENERATE);
+            if (!confirmRegenerate) return;
         }
 
+        setIsGenerating(true);
+        setApiError(null);
+
         try {
-            const token = localStorage.getItem('token');
-
-            // Update status în DB
-            await fetch(`http://localhost:3001/api/trips/${id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ status: 'generated' })
-            });
-
-            // Trimitem prin POST zilele în tabela days
-            for (let i = 1; i <= totalDays; i++) {
-                try {
-                    await fetch(`http://localhost:3001/api/trips/${id}/days`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${token}`
-                        },
-                        body: JSON.stringify(fallbackDays[i - 1])
-                    });
-                } catch (dayErr) {
-                    console.error("Eroare trimitere zi în DB:", dayErr);
-                }
-            }
-
+            await generateItinerary(id, lang);
             localStorage.setItem(`trip_status_${id}`, 'generated');
-            alert('✨ Itinerariul a fost generat și stocat în baza de date MySQL!');
             await loadTripData();
-
         } catch (err) {
-            console.error("Eroare la salvarea în DB, dar forțăm afișarea:", err);
-
-            // 🔥 TRUC DE URGENȚĂ: Forțăm starea vizuală chiar dacă backend-ul nu are rutele!
-            localStorage.setItem(`trip_status_${id}`, 'generated');
-
-            setTrip(prev => ({
-                ...prev,
-                status: 'generated',
-                days: fallbackDays
-            }));
-
-            alert('✨ Modul de test deblocat local! Generarea a fost simulată pe ecran.');
+            console.error("Eroare generare AI:", err);
+            setApiError(err.message || t.MESSAGES.LOAD_ERROR);
         } finally {
             setIsGenerating(false);
         }
     };
 
-    if (loading) return <div style={{ color: '#fff', padding: '40px', textAlign: 'center' }}>{TEXTS.LABELS.LOADING}</div>;
-    if (error) return <div style={{ color: '#ff8a80', padding: '40px', textAlign: 'center' }}>⚠️ {error}</div>;
-    if (!trip) return <div style={{ color: '#fff', padding: '40px', textAlign: 'center' }}>{TEXTS.MESSAGES.TRIP_NOT_FOUND}</div>;
+    if (loading) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.LABELS.LOADING}</h2></div>;
+    if (error) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#ff8a80' }}><h2>⚠️ {error}</h2></div>;
+    if (!trip) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.MESSAGES.TRIP_NOT_FOUND}</h2></div>;
 
-    let parsedPreferences = "Nespecificate";
+    let parsedPreferences = t.LABELS.UNSPECIFIED;
     const rawPreferences = trip.preferences || trip.trip_preferences;
     if (rawPreferences) {
         if (typeof rawPreferences === 'object') {
@@ -240,70 +189,108 @@ export default function TripDetail() {
         }
     }
 
-    const displayBudget = trip.budget ? `${trip.budget} EUR` : "Nespecificat";
+    const displayBudget = trip.budget ? `${trip.budget} EUR` : t.LABELS.UNSPECIFIED;
+    const hasGeneratedDays = trip.status === 'generated' && Array.isArray(trip.days) && trip.days.length > 0;
 
     return (
-        <div style={{ padding: '24px', maxWidth: '1250px', margin: '0 auto', color: '#fff', boxSizing: 'border-box' }}>
+        <div
+            className="app-canvas"
+            style={{
+                paddingTop: '140px',
+                paddingBottom: '120px',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                position: 'relative',
+                minHeight: '100vh',
+                boxSizing: 'border-box'
+            }}
+        >
+            <div style={{ width: '90%', maxWidth: '1150px', marginBottom: '20px', display: 'flex', justifyContent: 'flex-start' }}>
+                <button
+                    onClick={() => navigate('/dashboard')}
+                    style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', padding: '8px 20px', borderRadius: '30px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.85rem', transition: 'all 0.2s' }}
+                >
+                    {t.BUTTONS.BACK_DASHBOARD}
+                </button>
+            </div>
 
-            <button
-                onClick={() => navigate('/dashboard')}
-                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', marginBottom: '20px', fontWeight: 'bold' }}
-            >
-                {TEXTS.BUTTONS.BACK_DASHBOARD}
-            </button>
+            {apiError && (
+                <div className="error-banner" style={{ width: '90%', maxWidth: '1150px', backgroundColor: 'rgba(239, 68, 68, 0.2)', border: '1px solid #ef4444', color: '#fca5a5', padding: '12px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center' }}>
+                    ⚠️ {apiError}
+                </div>
+            )}
 
-            <div style={{
-                background: 'linear-gradient(135deg, rgba(0, 173, 181, 0.2), rgba(0, 0, 0, 0.5))',
-                padding: '30px',
-                borderRadius: '16px',
-                border: '1px solid rgba(0, 173, 181, 0.3)',
-                marginBottom: '30px',
-                position: 'relative'
-            }}>
-                <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+            {isGenerating && (
+                <div className="generating-banner" style={{ width: '90%', maxWidth: '1150px', marginBottom: '20px' }}>
+                    {t.MESSAGES.AI_BANNER}
+                </div>
+            )}
+
+            <div className="form-card" style={{ width: '90%', maxWidth: '1150px', position: 'relative', marginBottom: '40px', boxSizing: 'border-box' }}>
+                <div style={{ position: 'absolute', top: '24px', right: '24px' }}>
                     <span style={{
-                        background: trip.status === 'generated' ? '#4caf50' : '#ffa000',
-                        color: '#fff',
-                        padding: '5px 12px',
+                        background: trip.status === 'generated' ? '#4caf50' : '#e5a952',
+                        color: trip.status === 'generated' ? '#fff' : '#0e1011',
+                        padding: '6px 16px',
                         borderRadius: '20px',
-                        fontSize: '0.85rem',
-                        fontWeight: 'bold',
-                        textTransform: 'uppercase'
+                        fontSize: '0.8rem',
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em'
                     }}>
-                        {trip.status || 'draft'}
+                        {trip.status === 'generated' ? t.LABELS.GENERATED : t.LABELS.DRAFT}
                     </span>
                 </div>
 
-                <h1 style={{ margin: '0 0 15px 0', fontSize: '2.2rem' }}>✈️ {trip.destination}</h1>
+                <h1 style={{ margin: '0 0 20px 0', fontSize: '2.5rem', fontFamily: "'Bebas Neue', sans-serif", letterSpacing: '0.05em', color: '#fff' }}>
+                    ✈️ {trip.destination}
+                </h1>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '15px', color: '#cbd5e1', fontSize: '0.95rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', color: '#cbd5e1', fontSize: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
                     <div>
-                        <strong>📅 Date:</strong> <br />
-                        {startDateRaw ? `${new Date(startDateRaw).toLocaleDateString('ro-RO')} - ${new Date(endDateRaw).toLocaleDateString('ro-RO')}` : 'Nespecificate'}
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.DATES}</strong>
+                        {startDateRaw ? `${new Date(startDateRaw).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-US')} - ${new Date(endDateRaw).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-US')}` : t.LABELS.UNSPECIFIED}
                     </div>
                     <div>
-                        <strong>⏳ Număr de zile:</strong> <br />
-                        {totalDays || 0} {totalDays === 1 ? 'zi' : 'zile'}
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.DAYS_COUNT}</strong>
+                        {totalDays || 0} {totalDays === 1 ? t.LABELS.DAY : t.LABELS.DAYS}
                     </div>
                     <div>
-                        <strong>💰 Buget:</strong> <br />
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.BUDGET}</strong>
                         {displayBudget}
                     </div>
                     <div>
-                        <strong>⚙️ Preferințe:</strong> <br />
-                        {parsedPreferences}
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.PREFERENCES}</strong>
+                        <span style={{ wordBreak: 'break-word' }}>{parsedPreferences}</span>
                     </div>
                 </div>
             </div>
 
-            <h3 style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px', marginBottom: '20px' }}>🗺️ Itinerariu</h3>
+            <div style={{ width: '90%', maxWidth: '1150px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '12px', marginBottom: '25px', boxSizing: 'border-box' }}>
+                <h3 style={{ margin: 0, fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>
+                    🗺️ {t.LABELS.ITINERARY}
+                </h3>
 
-            {trip.status === 'generated' && Array.isArray(trip.days) && trip.days.length > 0 ? (
+                {hasGeneratedDays && (
+                    <button
+                        onClick={handleGenerate}
+                        disabled={isGenerating}
+                        className="search-submit-btn"
+                        style={{ height: '38px', padding: '0 24px', fontSize: '0.8rem', borderRadius: '4px !important' }}
+                    >
+                        {isGenerating ? t.BUTTONS.GENERATING : t.BUTTONS.REGENERATE_ITINERARY}
+                    </button>
+                )}
+            </div>
+
+            {hasGeneratedDays ? (
                 <div style={{
+                    padding: '0 5% ',
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                    gap: '24px',
-                    width: '100%'
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+                    gap: '30px',
+                    width: '100%',
+                    boxSizing: 'border-box'
                 }}>
                     {trip.days.map((day, idx) => (
                         <DayCard
@@ -312,41 +299,64 @@ export default function TripDetail() {
                             index={idx}
                             tripId={id}
                             onSavePlace={handleSavePlace}
-                            savedPlaces={savedPlaces[day.dayNumber || idx + 1] || []}
+                            savedPlaces={savedPlaces[day.dayNumber || day.day_number || idx + 1] || []}
                             onDeletePlace={handleDeletePlace}
                         />
                     ))}
                 </div>
             ) : (
                 <div style={{
-                    background: 'rgba(255,255,255,0.02)',
+                    background: 'rgba(21, 24, 26, 0.4)',
+                    backdropFilter: 'blur(10px)',
                     border: '1px dashed rgba(255, 255, 255, 0.15)',
-                    padding: '40px 20px',
-                    borderRadius: '12px',
+                    padding: '50px 24px',
+                    borderRadius: '16px',
                     textAlign: 'center',
-                    marginTop: '20px'
+                    width: '90%',
+                    maxWidth: '800px',
+                    margin: '10px auto',
+                    boxSizing: 'border-box'
                 }}>
-                    <p style={{ color: '#cbd5e1', fontSize: '1.1rem', margin: '0 0 20px 0' }}>
-                        Acest itinerariu nu este generat încă. Vrei să îl generezi acum?
+                    <p style={{ color: '#cbd5e1', fontSize: '1.05rem', margin: '0 0 24px 0', lineHeight: '1.5' }}>
+                        {t.LABELS.NOT_GENERATED}
                     </p>
                     <button
-                        onClick={() => handleGenerateAI()}
+                        onClick={handleGenerate}
                         disabled={isGenerating}
-                        style={{
-                            padding: '12px 30px',
-                            background: '#00adb5',
-                            border: 'none',
-                            color: '#fff',
-                            fontWeight: 'bold',
-                            borderRadius: '8px',
-                            fontSize: '1rem',
-                            cursor: 'pointer'
-                        }}
+                        className="search-submit-btn"
+                        style={{ height: '46px', padding: '0 32px', fontSize: '0.85rem' }}
                     >
-                        {isGenerating ? 'Se generează...' : '✨ Generează Itinerariu'}
+                        {isGenerating ? t.BUTTONS.GENERATING : t.BUTTONS.GENERATE_ITINERARY}
                     </button>
                 </div>
             )}
+
+            {/* 🌟 Bara Socială de tip FIXED - se lipește pe marginea monitorului pentru paginile întinse */}
+            <div
+                className="side-social-bar"
+                style={{
+                    position: 'fixed',
+                    right: '0px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    zIndex: 999999,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '25px',
+                    alignItems: 'center',
+                    padding: '30px 12px',
+                    background: 'rgba(21, 28, 32, 0.95)',
+                    borderTopLeftRadius: '16px',
+                    borderBottomLeftRadius: '16px',
+                    width: '45px',
+                    boxSizing: 'border-box',
+                    boxShadow: '-4px 0 15px rgba(0,0,0,0.3)'
+                }}
+            >
+                <a href="https://facebook.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>𝕗</a>
+                <a href="https://instagram.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>📷</a>
+                <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>🐦</a>
+            </div>
         </div>
     );
 }
