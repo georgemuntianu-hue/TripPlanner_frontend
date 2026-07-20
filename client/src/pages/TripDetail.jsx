@@ -1,9 +1,11 @@
+// Cale salvare: client/src/pages/TripDetail.jsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { getTrip, generateItinerary } from '../api/trips';
 import { useLanguage } from '../context/LanguageContext';
 import { TEXTS } from '../constants/texts';
 import DayCard from '../components/DayCard';
+import TripMap from '../components/TripMap';
 
 export default function TripDetail() {
     const { id } = useParams();
@@ -22,6 +24,9 @@ export default function TripDetail() {
 
     const [savedPlaces, setSavedPlaces] = useState({});
 
+    // Helper pentru stabilirea URL-ului de backend
+    const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+
     const loadTripData = async () => {
         try {
             setLoading(true);
@@ -38,9 +43,15 @@ export default function TripDetail() {
                 data.status = 'generated';
             }
 
+            // Salvăm destinația în localStorage pentru ca harta să o aibă la refresh
+            if (data?.destination) {
+                localStorage.setItem(`last_destination_${id}`, data.destination);
+                localStorage.setItem('last_active_destination', data.destination);
+            }
+
             setTrip(data);
 
-            const response = await fetch(`http://localhost:3001/api/places?trip_id=${id}`, {
+            const response = await fetch(`${API_BASE_URL}/api/places?trip_id=${id}`, {
                 method: 'GET',
                 headers: {
                     'Authorization': `Bearer ${token}`
@@ -63,29 +74,32 @@ export default function TripDetail() {
 
         } catch (err) {
             console.error("Eroare la loadTripData:", err);
-            setError(t.MESSAGES.LOAD_ERROR);
+            setError(t.MESSAGES?.LOAD_ERROR || "Eroare la încărcarea datelor.");
         } finally {
             setLoading(false);
         }
     };
 
+    // 🌟 REÎNCĂRCARE AUTOMATĂ
     useEffect(() => {
-        if (id) loadTripData();
-    }, [id, location]);
+        if (id) {
+            loadTripData();
+        }
+    }, [id, location.key]);
 
     const handleSavePlace = async (dayNumber, placeName) => {
         try {
             const token = localStorage.getItem('token');
-            const response = await fetch(`http://localhost:3001/api/places`, {
+            const response = await fetch(`${API_BASE_URL}/api/places`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
                 },
                 body: JSON.stringify({
-                    trip_id: id,
-                    day_number: dayNumber,
-                    name: placeName,
+                    trip_id: Number(id),
+                    day_number: Number(dayNumber),
+                    name: placeName.trim(),
                     description: "Loc selectat de utilizator"
                 })
             });
@@ -95,21 +109,22 @@ export default function TripDetail() {
 
                 setSavedPlaces(prev => ({
                     ...prev,
-                    [dayNumber]: [...(prev[dayNumber] || []), { id: newPlace.id, name: placeName }]
+                    [dayNumber]: [...(prev[dayNumber] || []), { id: newPlace.id, name: placeName.trim() }]
                 }));
             } else {
-                throw new Error("Eroare la scrierea în baza de date.");
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error || errData.message || "Eroare la scrierea în baza de date.");
             }
         } catch (err) {
-            console.error(err);
-            alert(t.MESSAGES.SAVE_PLACE_ERROR);
+            console.error("❌ Eroare la handleSavePlace:", err);
+            alert(`Nu s-a putut salva locația: ${err.message}`);
         }
     };
 
     const handleDeletePlace = async (dayNumber, placeId, indexInArray) => {
         try {
             const token = localStorage.getItem('token');
-            const response = await fetch(`http://localhost:3001/api/places/${placeId}`, {
+            const response = await fetch(`${API_BASE_URL}/api/places/${placeId}`, {
                 method: 'DELETE',
                 headers: {
                     'Authorization': `Bearer ${token}`
@@ -125,11 +140,12 @@ export default function TripDetail() {
                     [dayNumber]: dayPlaces
                 });
             } else {
-                throw new Error("Eroare la ștergerea rândului.");
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error || errData.message || "Eroare la ștergerea rândului.");
             }
         } catch (err) {
-            console.error(err);
-            alert(t.MESSAGES.DELETE_PLACE_ERROR);
+            console.error("❌ Eroare la handleDeletePlace:", err);
+            alert(err.message || t.MESSAGES?.DELETE_PLACE_ERROR || "Eroare la ștergerea locului.");
         }
     };
 
@@ -151,7 +167,7 @@ export default function TripDetail() {
         const isAlreadyGenerated = trip && trip.status === 'generated';
 
         if (isAlreadyGenerated || hasExistingDays) {
-            const confirmRegenerate = window.confirm(t.MESSAGES.CONFIRM_REGENERATE);
+            const confirmRegenerate = window.confirm(t.MESSAGES?.CONFIRM_REGENERATE || "Doriți să regenerați itinerariul?");
             if (!confirmRegenerate) return;
         }
 
@@ -164,17 +180,17 @@ export default function TripDetail() {
             await loadTripData();
         } catch (err) {
             console.error("Eroare generare AI:", err);
-            setApiError(err.message || t.MESSAGES.LOAD_ERROR);
+            setApiError(err.message || t.MESSAGES?.LOAD_ERROR);
         } finally {
             setIsGenerating(false);
         }
     };
 
-    if (loading) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.LABELS.LOADING}</h2></div>;
+    if (loading) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Se încarcă..."}</h2></div>;
     if (error) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#ff8a80' }}><h2>⚠️ {error}</h2></div>;
-    if (!trip) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.MESSAGES.TRIP_NOT_FOUND}</h2></div>;
+    if (!trip) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}><h2>{t.MESSAGES?.TRIP_NOT_FOUND || "Călătoria nu a fost găsită."}</h2></div>;
 
-    let parsedPreferences = t.LABELS.UNSPECIFIED;
+    let parsedPreferences = t.LABELS?.UNSPECIFIED || "Nespecificat";
     const rawPreferences = trip.preferences || trip.trip_preferences;
     if (rawPreferences) {
         if (typeof rawPreferences === 'object') {
@@ -189,7 +205,7 @@ export default function TripDetail() {
         }
     }
 
-    const displayBudget = trip.budget ? `${trip.budget} EUR` : t.LABELS.UNSPECIFIED;
+    const displayBudget = trip.budget ? `${trip.budget} EUR` : (t.LABELS?.UNSPECIFIED || "Nespecificat");
     const hasGeneratedDays = trip.status === 'generated' && Array.isArray(trip.days) && trip.days.length > 0;
 
     return (
@@ -210,7 +226,7 @@ export default function TripDetail() {
                     onClick={() => navigate('/dashboard')}
                     style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', padding: '8px 20px', borderRadius: '30px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.85rem', transition: 'all 0.2s' }}
                 >
-                    {t.BUTTONS.BACK_DASHBOARD}
+                    {t.BUTTONS?.BACK_DASHBOARD || "← Înapoi la Dashboard"}
                 </button>
             </div>
 
@@ -222,15 +238,15 @@ export default function TripDetail() {
 
             {isGenerating && (
                 <div className="generating-banner" style={{ width: '90%', maxWidth: '1150px', marginBottom: '20px' }}>
-                    {t.MESSAGES.AI_BANNER}
+                    {t.MESSAGES?.AI_BANNER || "🤖 Se generează itinerariul cu AI... Vă rugăm să așteptați."}
                 </div>
             )}
 
-            <div className="form-card" style={{ width: '90%', maxWidth: '1150px', position: 'relative', marginBottom: '40px', boxSizing: 'border-box' }}>
+            <div className="form-card" style={{ width: '90%', maxWidth: '1150px', position: 'relative', marginBottom: '30px', boxSizing: 'border-box' }}>
                 <div style={{ position: 'absolute', top: '24px', right: '24px' }}>
                     <span style={{
-                        background: trip.status === 'generated' ? '#4caf50' : '#e5a952',
-                        color: trip.status === 'generated' ? '#fff' : '#0e1011',
+                        background: trip.status === 'generated' ? '#10b981' : '#f59e0b',
+                        color: '#fff',
                         padding: '6px 16px',
                         borderRadius: '20px',
                         fontSize: '0.8rem',
@@ -238,7 +254,7 @@ export default function TripDetail() {
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em'
                     }}>
-                        {trip.status === 'generated' ? t.LABELS.GENERATED : t.LABELS.DRAFT}
+                        {trip.status === 'generated' ? (t.LABELS?.GENERATED || "Generat") : (t.LABELS?.DRAFT || "Schiță")}
                     </span>
                 </div>
 
@@ -248,27 +264,41 @@ export default function TripDetail() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', color: '#cbd5e1', fontSize: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
                     <div>
-                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.DATES}</strong>
-                        {startDateRaw ? `${new Date(startDateRaw).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-US')} - ${new Date(endDateRaw).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-US')}` : t.LABELS.UNSPECIFIED}
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS?.DATES || "Perioadă"}</strong>
+                        {startDateRaw ? `${new Date(startDateRaw).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-US')} - ${new Date(endDateRaw).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-US')}` : (t.LABELS?.UNSPECIFIED || "Nespecificat")}
                     </div>
                     <div>
-                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.DAYS_COUNT}</strong>
-                        {totalDays || 0} {totalDays === 1 ? t.LABELS.DAY : t.LABELS.DAYS}
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS?.DAYS_COUNT || "Număr Zile"}</strong>
+                        {totalDays || 0} {totalDays === 1 ? (t.LABELS?.DAY || "Zi") : (t.LABELS?.DAYS || "Zile")}
                     </div>
                     <div>
-                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.BUDGET}</strong>
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS?.BUDGET || "Buget"}</strong>
                         {displayBudget}
                     </div>
                     <div>
-                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS.PREFERENCES}</strong>
+                        <strong style={{ color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '4px', letterSpacing: '0.05em' }}>{t.LABELS?.PREFERENCES || "Preferințe"}</strong>
                         <span style={{ wordBreak: 'break-word' }}>{parsedPreferences}</span>
                     </div>
                 </div>
             </div>
 
+            {/* 🌟 HARTA INTERACTIVĂ A CĂLĂTORIEI */}
+            {trip && trip.destination && (
+                <div style={{ width: '90%', maxWidth: '1150px', marginBottom: '35px' }}>
+                    <h3 style={{ margin: '0 0 12px 0', fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>
+                        📍 {lang === 'ro' ? "Harta Interactivă a Obiectivelor" : "Interactive Map of Locations"}
+                    </h3>
+                    <TripMap
+                        destination={trip.destination}
+                        savedPlaces={savedPlaces}
+                        days={trip.days}
+                    />
+                </div>
+            )}
+
             <div style={{ width: '90%', maxWidth: '1150px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '12px', marginBottom: '25px', boxSizing: 'border-box' }}>
                 <h3 style={{ margin: 0, fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>
-                    🗺️ {t.LABELS.ITINERARY}
+                    🗺️ {t.LABELS?.ITINERARY || "Itinerariu"}
                 </h3>
 
                 {hasGeneratedDays && (
@@ -276,16 +306,16 @@ export default function TripDetail() {
                         onClick={handleGenerate}
                         disabled={isGenerating}
                         className="search-submit-btn"
-                        style={{ height: '38px', padding: '0 24px', fontSize: '0.8rem', borderRadius: '4px !important' }}
+                        style={{ height: '38px', padding: '0 24px', fontSize: '0.8rem', borderRadius: '4px' }}
                     >
-                        {isGenerating ? t.BUTTONS.GENERATING : t.BUTTONS.REGENERATE_ITINERARY}
+                        {isGenerating ? (t.BUTTONS?.GENERATING || "Se generează...") : (t.BUTTONS?.REGENERATE_ITINERARY || "Regenerează Itinerariu")}
                     </button>
                 )}
             </div>
 
             {hasGeneratedDays ? (
                 <div style={{
-                    padding: '0 5% ',
+                    padding: '0 5%',
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
                     gap: '30px',
@@ -318,7 +348,7 @@ export default function TripDetail() {
                     boxSizing: 'border-box'
                 }}>
                     <p style={{ color: '#cbd5e1', fontSize: '1.05rem', margin: '0 0 24px 0', lineHeight: '1.5' }}>
-                        {t.LABELS.NOT_GENERATED}
+                        {t.LABELS?.NOT_GENERATED || "Itinerariul nu a fost generat încă."}
                     </p>
                     <button
                         onClick={handleGenerate}
@@ -326,12 +356,12 @@ export default function TripDetail() {
                         className="search-submit-btn"
                         style={{ height: '46px', padding: '0 32px', fontSize: '0.85rem' }}
                     >
-                        {isGenerating ? t.BUTTONS.GENERATING : t.BUTTONS.GENERATE_ITINERARY}
+                        {isGenerating ? (t.BUTTONS?.GENERATING || "Se generează...") : (t.BUTTONS?.GENERATE_ITINERARY || "Generează Itinerariu")}
                     </button>
                 </div>
             )}
 
-            {/* 🌟 Bara Socială de tip FIXED - se lipește pe marginea monitorului pentru paginile întinse */}
+            {/* Bara Socială Fixată */}
             <div
                 className="side-social-bar"
                 style={{

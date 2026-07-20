@@ -13,20 +13,20 @@ export default function Places() {
     const [places, setPlaces] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [placeImages, setPlaceImages] = useState({});
 
     // State pentru formularul de adăugare loc nou
     const [name, setName] = useState('');
     const [notes, setNotes] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
-    // Traduceri rapide pentru textele specifice acestei pagini
     const localLabels = {
         ro: {
             title: "Locații Salvate",
             backBtn: "Înapoi la Dashboard",
             formTitle: "✨ Salvează o locație nouă",
             nameLabel: "Nume Locație *",
-            namePlaceholder: "Ex: Colosseum, Pizza Bruti...",
+            namePlaceholder: "Ex: Casa de Cultura Suceava, Cetatea de Scaun...",
             notesLabel: "Notițe / Descriere",
             notesPlaceholder: "Ex: Cel mai bun apus de soare, deschis până la 22:00...",
             saveBtn: "Adaugă Locație",
@@ -35,7 +35,7 @@ export default function Places() {
             emptyTitle: "Nu ai adăugat încă nicio locație favorită!",
             emptySubtitle: "Folosește formularul de mai sus pentru a salva locurile de vizitat sau accesează itinerariile din Dashboard pentru a le asocia pe zile!",
             noDesc: "Fără descriere adăugată.",
-            associatedDay: "Asociat zilei",
+            associatedDay: "Ziua",
             viewTrip: "Vezi Trip →",
             deleteTooltip: "Șterge locația",
             confirmDelete: "Sigur doriți să ștergeți această locație salvată?",
@@ -48,7 +48,7 @@ export default function Places() {
             backBtn: "Back to Dashboard",
             formTitle: "✨ Save a new location",
             nameLabel: "Location Name *",
-            namePlaceholder: "e.g. Colosseum, Pizza Bruti...",
+            namePlaceholder: "e.g. Suceava Cultural Center, Colosseum...",
             notesLabel: "Notes / Description",
             notesPlaceholder: "e.g. Best sunset spot, open until 10 PM...",
             saveBtn: "Add Place",
@@ -57,7 +57,7 @@ export default function Places() {
             emptyTitle: "You haven't saved any locations yet!",
             emptySubtitle: "Use the form above to save places to visit or access itineraries from the Dashboard to link them to specific days!",
             noDesc: "No description added.",
-            associatedDay: "Associated with day",
+            associatedDay: "Day",
             viewTrip: "View Trip →",
             deleteTooltip: "Delete location",
             confirmDelete: "Are you sure you want to delete this saved location?",
@@ -67,14 +67,68 @@ export default function Places() {
         }
     }[lang] || { ro: {} };
 
-    // 1. La mount, încărcăm locurile din baza de date MySQL
+    // 🌟 CĂUTARE AVANSATĂ PE WIKIPEDIA DUPĂ OBIECTIVUL SPECIFIC
+    const fetchSpecificPlaceImage = async (placeName, placeId) => {
+        if (!placeName) return;
+        const query = placeName.trim();
+
+        try {
+            // Pasul 1: Căutăm titlul paginii pe Wikipedia Romana si Engleza folosind API-ul de Search
+            const searchUrl = `https://ro.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+            const searchRes = await fetch(searchUrl);
+            const searchData = await searchRes.json();
+
+            let pageTitle = query;
+            if (searchData.query && searchData.query.search && searchData.query.search.length > 0) {
+                // Luăm primul rezultat cel mai relevant de pe Wikipedia
+                pageTitle = searchData.query.search[0].title;
+            }
+
+            // Pasul 2: Preluăm imaginea oficială a obiectivului pe baza titlului găsit
+            const wikiSummaryUrl = `https://ro.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`;
+            let summaryRes = await fetch(wikiSummaryUrl);
+
+            // Dacă nu e pe ro.wikipedia, încercăm pe en.wikipedia
+            if (!summaryRes.ok) {
+                const enSummaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
+                summaryRes = await fetch(enSummaryUrl);
+            }
+
+            if (summaryRes.ok) {
+                const data = await summaryRes.json();
+                if (data.originalimage && data.originalimage.source) {
+                    setPlaceImages(prev => ({ ...prev, [placeId]: data.originalimage.source }));
+                    return;
+                } else if (data.thumbnail && data.thumbnail.source) {
+                    setPlaceImages(prev => ({ ...prev, [placeId]: data.thumbnail.source }));
+                    return;
+                }
+            }
+        } catch (e) {
+            console.warn("Căutarea Wikipedia pentru obiectiv a eșuat:", e);
+        }
+
+        // Fallback dinamic exact cu numele obiectivului dacă Wikipedia nu are poză
+        const fallbackUrl = `https://loremflickr.com/600/400/${encodeURIComponent(query)}/all`;
+        setPlaceImages(prev => ({ ...prev, [placeId]: fallbackUrl }));
+    };
+
+    // Load la montarea componentei
     useEffect(() => {
         const loadPlaces = async () => {
             try {
                 setLoading(true);
                 setError(null);
                 const data = await getPlaces();
-                setPlaces(data);
+                const validPlaces = Array.isArray(data) ? data : [];
+                setPlaces(validPlaces);
+
+                // Căutăm poza specifică a fiecărui obiectiv în parte
+                validPlaces.forEach(p => {
+                    if (p.name) {
+                        fetchSpecificPlaceImage(p.name, p.id);
+                    }
+                });
             } catch (err) {
                 console.error(err);
                 setError(localLabels.errorLoad);
@@ -86,7 +140,7 @@ export default function Places() {
         loadPlaces();
     }, [lang]);
 
-    // 2. Adăugarea unui loc nou fără refresh
+    // Adăugare loc nou
     const handleAddPlace = async (e) => {
         e.preventDefault();
         if (!name.trim()) return;
@@ -103,6 +157,10 @@ export default function Places() {
             const savedPlace = await createPlace(newPlaceData);
             setPlaces(prevPlaces => [savedPlace, ...prevPlaces]);
 
+            if (savedPlace && savedPlace.id) {
+                fetchSpecificPlaceImage(savedPlace.name, savedPlace.id);
+            }
+
             setName('');
             setNotes('');
         } catch (err) {
@@ -113,7 +171,7 @@ export default function Places() {
         }
     };
 
-    // 3. Ștergere cu confirmare direct din listă
+    // Ștergere
     const handleDeletePlace = async (placeId) => {
         const confirmDelete = window.confirm(localLabels.confirmDelete);
         if (!confirmDelete) return;
@@ -135,7 +193,7 @@ export default function Places() {
             className="app-canvas"
             style={{
                 paddingTop: '140px',
-                paddingBottom: '120px', // Crescut pentru a nu se suprapune cu footerul absolut
+                paddingBottom: '120px',
                 alignItems: 'center',
                 justifyContent: 'flex-start',
                 position: 'relative',
@@ -184,7 +242,7 @@ export default function Places() {
             </form>
 
             {/* Listarea Locațiilor Salvate */}
-            <div style={{ padding: '0 50px', width: '100%', boxSizing: 'border-box', marginBottom: '15px' }}>
+            <div style={{ padding: '0 50px', width: '100%', boxSizing: 'border-box', marginBottom: '20px' }}>
                 <h2 style={{ fontSize: '1.4rem', fontFamily: "'Bebas Neue', sans-serif", letterSpacing: '0.08em', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px', color: '#fff', textTransform: 'uppercase' }}>
                     {localLabels.sectionTitle}
                 </h2>
@@ -211,65 +269,107 @@ export default function Places() {
                     </p>
                 </div>
             ) : (
-                <div style={{ padding: '0 50px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '25px', width: '100%', boxSizing: 'border-box' }}>
-                    {places.map((place) => (
-                        <div
-                            key={place.id}
-                            className="form-card"
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                justifyContent: 'space-between',
-                                minHeight: '160px'
-                            }}
-                        >
-                            <div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                    <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#fff', textTransform: 'none', letterSpacing: 'normal', fontFamily: 'inherit' }}>
-                                        📍 {place.name}
-                                    </h3>
+                <div style={{
+                    padding: '0 50px',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                    gap: '25px',
+                    width: '100%',
+                    boxSizing: 'border-box'
+                }}>
+                    {places.map((place) => {
+                        const imgUrl = placeImages[place.id] || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop";
+
+                        return (
+                            <div
+                                key={place.id}
+                                style={{
+                                    background: '#ffffff',
+                                    borderRadius: '20px',
+                                    overflow: 'hidden',
+                                    boxShadow: '0 10px 20px rgba(0,0,0,0.25)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'space-between',
+                                    position: 'relative'
+                                }}
+                            >
+                                {/* Imagini dinamic asociate obiectivului */}
+                                <div style={{ width: '100%', height: '180px', backgroundColor: '#1e293b', overflow: 'hidden', position: 'relative' }}>
+                                    <img
+                                        src={imgUrl}
+                                        alt={place.name}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                        onError={(e) => {
+                                            e.target.src = "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=800&auto=format&fit=crop";
+                                        }}
+                                    />
                                     <button
                                         onClick={() => handleDeletePlace(place.id)}
-                                        style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '1.4rem', padding: 0, lineHeight: 1, marginTop: '-4px' }}
+                                        style={{
+                                            position: 'absolute',
+                                            top: '12px',
+                                            right: '12px',
+                                            background: 'rgba(239, 68, 68, 0.9)',
+                                            border: 'none',
+                                            color: '#ffffff',
+                                            width: '28px',
+                                            height: '28px',
+                                            borderRadius: '50%',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            fontWeight: 'bold',
+                                            fontSize: '1rem',
+                                            boxShadow: '0 2px 6px rgba(0,0,0,0.3)'
+                                        }}
                                         title={localLabels.deleteTooltip}
                                     >
                                         ×
                                     </button>
                                 </div>
-                                <p style={{ color: '#cbd5e1', fontSize: '0.9rem', margin: '12px 0 0 0', lineHeight: '1.45' }}>
-                                    {place.description || place.notes || localLabels.noDesc}
-                                </p>
-                            </div>
 
-                            {/* Link călătorie asociată */}
-                            {(place.trip_id || place.tripId) && (
-                                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '12px', marginTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: '500' }}>
-                                        {localLabels.associatedDay} {place.day_number || 1}
-                                    </span>
-                                    <button
-                                        onClick={() => navigate(`/trips/${place.trip_id || place.tripId}`)}
-                                        style={{
-                                            background: 'transparent',
-                                            border: 'none',
-                                            color: '#00adb5',
-                                            cursor: 'pointer',
-                                            fontSize: '0.8rem',
-                                            fontWeight: 'bold',
-                                            padding: 0,
-                                            textDecoration: 'underline'
-                                        }}
-                                    >
-                                        {localLabels.viewTrip}
-                                    </button>
+                                {/* Conținut text */}
+                                <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, justifyContent: 'space-between' }}>
+                                    <div>
+                                        <h3 style={{ margin: '0 0 6px 0', fontSize: '1.2rem', color: '#0f172a', fontWeight: '800' }}>
+                                            📍 {place.name}
+                                        </h3>
+                                        <p style={{ margin: 0, color: '#475569', fontSize: '0.88rem', lineHeight: '1.4', fontWeight: '500' }}>
+                                            {place.description || place.notes || localLabels.noDesc}
+                                        </p>
+                                    </div>
+
+                                    {(place.trip_id || place.tripId) && (
+                                        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '10px', marginTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: '600' }}>
+                                                📌 {localLabels.associatedDay} {place.day_number || 1}
+                                            </span>
+                                            <button
+                                                onClick={() => navigate(`/trips/${place.trip_id || place.tripId}`)}
+                                                style={{
+                                                    background: 'transparent',
+                                                    border: 'none',
+                                                    color: '#00adb5',
+                                                    cursor: 'pointer',
+                                                    fontSize: '0.8rem',
+                                                    fontWeight: 'bold',
+                                                    padding: 0
+                                                }}
+                                            >
+                                                {localLabels.viewTrip}
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
-                            )}
-                        </div>
-                    ))}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
-            {/* 🌟 Bara Socială FIXED - Aliniată perfect pe marginea monitorului */}
+            {/* Bara Socială FIXATĂ */}
             <div
                 className="side-social-bar"
                 style={{
@@ -296,7 +396,6 @@ export default function Places() {
                 <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>🐦</a>
             </div>
 
-        
         </div>
     );
 }

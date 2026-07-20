@@ -12,35 +12,86 @@ export default function Dashboard() {
 
     const [trips, setTrips] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [tripImages, setTripImages] = useState({});
 
     const formatDate = (dateString) => {
         if (!dateString) return '';
         return dateString.split('T')[0];
     };
 
-    // Algoritmul inteligent de calcul pentru statistici
+    // 🌟 CĂUTARE AUTOMATĂ DUBLĂ (RO + EN) + FALLBACK HD UNSPLASH
+    const fetchLocationImage = async (destinationName, tripId) => {
+        if (!destinationName) return;
+
+        const cleanName = destinationName.trim();
+
+        // Traduceri rapide pentru căutare exactă pe Wikipedia
+        const translations = {
+            'roma': 'Rome',
+            'londra': 'London',
+            'japonia': 'Japan',
+            'franta': 'France',
+            'italia': 'Italy',
+            'spania': 'Spain',
+            'grecia': 'Greece'
+        };
+
+        const queryEn = translations[cleanName.toLowerCase()] || cleanName;
+
+        try {
+            // 1. Încercăm pe Wikipedia Engleză (are cele mai multe poze HD)
+            let wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(queryEn)}`;
+            let response = await fetch(wikiUrl);
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.originalimage && data.originalimage.source) {
+                    setTripImages(prev => ({ ...prev, [tripId]: data.originalimage.source }));
+                    return;
+                } else if (data.thumbnail && data.thumbnail.source) {
+                    setTripImages(prev => ({ ...prev, [tripId]: data.thumbnail.source }));
+                    return;
+                }
+            }
+
+            // 2. Încercăm pe Wikipedia Română dacă prima cerere nu a dat imagine
+            wikiUrl = `https://ro.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanName)}`;
+            response = await fetch(wikiUrl);
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.originalimage && data.originalimage.source) {
+                    setTripImages(prev => ({ ...prev, [tripId]: data.originalimage.source }));
+                    return;
+                }
+            }
+        } catch (e) {
+            console.warn("Wikipedia fetch failed, fallback to Unsplash HD...");
+        }
+
+        // 3. Fallback direct Unsplash HD garantat dacă Wikipedia nu are poze
+        const unsplashHdUrl = `https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop`;
+        const dynamicUnsplash = `https://source.unsplash.com/800x600/?${encodeURIComponent(queryEn)},landscape,city`;
+
+        setTripImages(prev => ({ ...prev, [tripId]: dynamicUnsplash || unsplashHdUrl }));
+    };
+
+    // Algoritmul de calcul pentru statistici
     const totalTrips = trips.length;
 
-    // 🌟 REPARAT: Calcul matematic exact al zilelor bazat pe intervalul start_date - end_date
     const totalDays = trips.reduce((sum, trip) => {
-        // 1. Dacă backend-ul trimite deja un array valid de zile, le adunăm pe cele existente
         if (trip.days && Array.isArray(trip.days) && trip.days.length > 0) {
             return sum + trip.days.length;
         }
-
-        // 2. Altfel, calculăm exact diferența dintre data de început și data de sfârșit
         if (trip.start_date && trip.end_date) {
             const start = new Date(trip.start_date);
             const end = new Date(trip.end_date);
-
             if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
                 const diffTime = Math.abs(end - start);
-                // Calculăm numărul de zile și adăugăm +1 pentru a include și ziua de început
                 const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
                 return sum + diffDays;
             }
         }
-
         return sum;
     }, 0);
 
@@ -51,7 +102,16 @@ export default function Dashboard() {
             try {
                 setLoading(true);
                 const data = await getTrips();
-                setTrips(Array.isArray(data) ? data : []);
+                const validTrips = Array.isArray(data) ? data : [];
+                setTrips(validTrips);
+
+                // Căutăm automat pozele specifice pentru fiecare călătorie din listă
+                validTrips.forEach(trip => {
+                    const tripId = trip._id || trip.id;
+                    if (trip.destination) {
+                        fetchLocationImage(trip.destination, tripId);
+                    }
+                });
             } catch (err) {
                 console.error("Eroare la încărcarea călătoriilor:", err);
             } finally {
@@ -61,7 +121,8 @@ export default function Dashboard() {
         loadDashboardData();
     }, []);
 
-    const handleDelete = async (id) => {
+    const handleDelete = async (e, id) => {
+        e.stopPropagation();
         if (!id) return;
 
         const confirmMsg = t.MESSAGES?.CONFIRM_DELETE || (lang === 'ro' ? "Sigur doriți să ștergeți?" : "Are you sure you want to delete?");
@@ -83,7 +144,7 @@ export default function Dashboard() {
     if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Loading..."}</h2></div>;
 
     return (
-        <div className="app-canvas" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', width: '100%', boxSizing: 'border-box' }}>
+        <div className="app-canvas" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', width: '100%', boxSizing: 'border-box', paddingBottom: '80px' }}>
 
             {/* Titlu Pagină */}
             <div style={{ textAlign: 'center', marginBottom: '30px', padding: '0 20px', marginTop: '40px' }}>
@@ -91,7 +152,7 @@ export default function Dashboard() {
                 <p className="main-travel-subtitle">{lang === 'ro' ? "Descoperă destinații noi." : "Discover new destinations."}</p>
             </div>
 
-            {/* 🌟 BARA RESPONSIVĂ DE STATISTICI & ACȚIUNI */}
+            {/* BARA RESPONSIVĂ DE STATISTICI & ACȚIUNI */}
             <div className="dashboard-stats-bar">
                 <style>{`
                     .dashboard-stats-bar {
@@ -164,14 +225,87 @@ export default function Dashboard() {
                         white-space: nowrap;
                     }
 
-                    /* 📱 OPTIMIZARE MOBIL (< 768px) */
+                    /* GRID DESTINAȚII */
+                    .destination-grid {
+                        display: grid;
+                        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+                        gap: 25px;
+                        width: 90%;
+                        max-width: 1050px;
+                        margin: 0 auto;
+                    }
+
+                    .dest-card {
+                        background: #ffffff;
+                        border-radius: 24px;
+                        overflow: hidden;
+                        box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+                        cursor: pointer;
+                        transition: transform 0.3s ease, box-shadow 0.3s ease;
+                        display: flex;
+                        flex-direction: column;
+                        position: relative;
+                    }
+
+                    .dest-card:hover {
+                        transform: translateY(-6px);
+                        box-shadow: 0 15px 30px rgba(0,0,0,0.35);
+                    }
+
+                    .dest-card-img-container {
+                        width: 100%;
+                        height: 220px;
+                        background: #1e293b;
+                        overflow: hidden;
+                    }
+
+                    .dest-card-img {
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                        transition: transform 0.3s ease;
+                    }
+
+                    .dest-card:hover .dest-card-img {
+                        transform: scale(1.05);
+                    }
+
+                    .dest-card-banner {
+                        background: #00adb5;
+                        color: #ffffff;
+                        padding: 14px 18px;
+                        text-align: center;
+                        font-weight: 800;
+                        font-size: 1.15rem;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                    }
+
+                    .dest-card-delete {
+                        background: rgba(239, 68, 68, 0.85);
+                        color: #fff;
+                        border: none;
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 0.9rem;
+                        transition: background 0.2s;
+                    }
+
+                    .dest-card-delete:hover {
+                        background: #ef4444;
+                    }
+
                     @media (max-width: 768px) {
                         .dashboard-stats-bar {
                             flex-direction: column;
                             padding: 15px;
                             gap: 15px;
-                            background: rgba(255, 255, 255, 0.95);
-                            backdrop-filter: blur(10px);
                         }
 
                         .stats-grid-mobile {
@@ -186,78 +320,70 @@ export default function Dashboard() {
                             background: #f8fafc;
                             padding: 10px;
                             border-radius: 10px;
-                            border: 1px solid #e2e8f0;
-                        }
-
-                        .stats-places-btn {
-                            width: 100%;
-                            height: 44px;
-                            font-size: 0.95rem;
                         }
                     }
                 `}</style>
 
-                {/* Container Statistici (pe mobil devine Grid 2x2) */}
+                {/* Statistici */}
                 <div className="stats-grid-mobile" style={{ display: 'flex', flex: 1, alignItems: 'center' }}>
-
-                    {/* Adaugă Călătorie */}
                     <div className="stats-segment" onClick={() => navigate('/trips/create')} style={{ cursor: 'pointer' }}>
                         <span className="stats-label">{lang === 'ro' ? "Planifică" : "Plan"}</span>
                         <div className="stats-btn-add">➕ {lang === 'ro' ? "Adaugă Călătorie" : "Add Trip"}</div>
                     </div>
 
-                    {/* Total Călătorii */}
                     <div className="stats-segment">
                         <span className="stats-label">{lang === 'ro' ? "Total Călătorii" : "Total Trips"}</span>
                         <div className="stats-value">{totalTrips}</div>
                     </div>
 
-                    {/* Locații Unice */}
                     <div className="stats-segment">
                         <span className="stats-label">{lang === 'ro' ? "Locații Unice" : "Unique Locations"}</span>
                         <div className="stats-value">{uniqueLocations}</div>
                     </div>
 
-                    {/* Total Zile */}
                     <div className="stats-segment">
                         <span className="stats-label">{lang === 'ro' ? "Total Zile" : "Total Days"}</span>
                         <div className="stats-value">{totalDays}</div>
                     </div>
                 </div>
 
-                {/* Buton LOCURI */}
                 <button className="stats-places-btn" onClick={() => navigate('/places')}>
                     📍 {lang === 'ro' ? "LOCURI" : "PLACES"}
                 </button>
             </div>
 
-            {/* Grid Carduri Călătorii */}
-            <div style={{ padding: '0 5%', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '25px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
+            {/* GRID DESTINAȚII CU POZE SPECIFICE CĂUTATE AUTOMAT */}
+            <div style={{ textAlign: 'center', margin: '20px 0 30px 0' }}>
+                <h2 style={{ color: '#ffffff', fontSize: '1.8rem', fontWeight: '800', margin: '0 0 6px 0' }}>
+                    {lang === 'ro' ? "Destinațiile Tale Salvate" : "Your Saved Destinations"}
+                </h2>
+                <p style={{ color: '#94a3b8', fontSize: '0.95rem', margin: 0 }}>
+                    {lang === 'ro' ? "Apasă pe o destinație pentru a vedea itinerariul" : "Click on a destination to view the itinerary"}
+                </p>
+            </div>
+
+            <div className="destination-grid">
                 {trips.map((trip) => {
                     const tripId = trip._id || trip.id;
-
-                    const isGenerated = trip.status === 'generated';
-                    const statusLabel = isGenerated ? (lang === 'ro' ? 'Generat' : 'Generated') : (lang === 'ro' ? 'Schiță' : 'Draft');
-                    const statusColor = isGenerated ? '#10b981' : '#f59e0b';
+                    const imageUrl = tripImages[tripId] || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop";
 
                     return (
-                        <div key={tripId} className="form-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            <div>
-                                <h3 style={{ color: '#fff', margin: '0 0 8px 0', wordBreak: 'break-word' }}>✈️ {trip.destination}</h3>
-                                <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 10px 0' }}>
-                                    📅 {formatDate(trip.start_date)} — {formatDate(trip.end_date)}
-                                </p>
-
-                                <div style={{ display: 'inline-block', padding: '4px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', background: `${statusColor}20`, color: statusColor, border: `1px solid ${statusColor}40`, marginBottom: '10px' }}>
-                                    ● {statusLabel}
-                                </div>
+                        <div key={tripId} className="dest-card" onClick={() => navigate(`/trips/${tripId}`)}>
+                            <div className="dest-card-img-container">
+                                <img
+                                    src={imageUrl}
+                                    alt={trip.destination}
+                                    className="dest-card-img"
+                                    loading="lazy"
+                                    onError={(e) => {
+                                        // Fallback garantat cu peisaj
+                                        e.target.src = "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=800&auto=format&fit=crop";
+                                    }}
+                                />
                             </div>
-
-                            <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
-                                <button onClick={() => navigate(`/trips/${tripId}`)} style={{ flex: 3, background: '#00adb5', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer', fontWeight: 'bold', borderRadius: '6px' }}>
-                                    {lang === 'ro' ? "DETALII" : "DETAILS"}
-                                </button>
-                                <button onClick={() => handleDelete(tripId)} style={{ flex: 1, background: '#ef4444', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer', borderRadius: '6px', fontSize: '1.1rem' }}>
+                            <div className="dest-card-banner">
+                                <span>✈️ {trip.destination}</span>
+                                <button className="dest-card-delete" title="Șterge" onClick={(e) => handleDelete(e, tripId)}>
                                     🗑️
                                 </button>
                             </div>
