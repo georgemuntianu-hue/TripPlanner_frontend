@@ -9,6 +9,7 @@ import EditDay from './pages/EditDay';
 import NewTrip from './pages/NewTrip';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
+import Chatbot from './components/Chatbot'; // 🌟 1. AM IMPORTAT CHATBOT-UL AICI!
 
 export default function App() {
     return (
@@ -16,6 +17,10 @@ export default function App() {
             <div className="app-container" style={{ position: 'relative', minHeight: '100vh' }}>
                 <div className="main-content" style={{ paddingBottom: '80px' }}>
                     <Navbar />
+
+                    {/* 🌟 2. AM ADĂUGAT CHATBOT-UL AICI! Va apărea butonul plutitor peste tot */}
+                    <Chatbot />
+
                     <Routes>
                         {/* RUTE PUBLICE */}
                         <Route path="/login" element={<Login />} />
@@ -28,14 +33,14 @@ export default function App() {
                             </PrivateRoute>
                         } />
 
-                        {/* 🌟 CORECTAT: Am mutat ruta de creare SUS, înaintea celei cu :id ca să nu mai fie confundată */}
+                        {/* Ruta de creare mutată sus */}
                         <Route path="/trips/create" element={
                             <PrivateRoute>
                                 <NewTrip />
                             </PrivateRoute>
                         } />
 
-                        {/* Vizualizare Detalii Călătorie (acum prinde doar ID-uri reale) */}
+                        {/* Vizualizare Detalii Călătorie */}
                         <Route path="/trips/:id" element={
                             <PrivateRoute>
                                 <TripDetail />
@@ -60,7 +65,7 @@ export default function App() {
                     </Routes>
                 </div>
 
-                {/* Footer unic, fixat corect la baza aplicației */}
+                {/* Footer unic */}
                 <footer
                     className="app-footer"
                     style={{

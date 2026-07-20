@@ -17,6 +17,7 @@ export default function Dashboard() {
         return dateString.split('T')[0];
     };
 
+    // Algoritmul inteligent de calcul pentru statistici
     const totalTrips = trips.length;
     const totalDays = trips.reduce((sum, trip) => {
         if (trip.days && Array.isArray(trip.days)) return sum + trip.days.length;
@@ -60,36 +61,63 @@ export default function Dashboard() {
                 <p className="main-travel-subtitle">{lang === 'ro' ? "Descoperă destinații noi." : "Discover new destinations."}</p>
             </div>
 
+            {/* 🌟 BARA ORIZONTALĂ TRADUSĂ DINAMIC */}
             <div className="search-horizontal-bar">
                 <div className="search-field-segment" onClick={() => navigate('/trips/create')} style={{ cursor: 'pointer' }}>
-                    <label>Planifică</label>
+                    <label>{lang === 'ro' ? "Planifică" : "Plan"}</label>
                     <div style={{ color: '#00adb5', fontWeight: 'bold' }}>➕ {lang === 'ro' ? "Adaugă Călătorie" : "Add Trip"}</div>
                 </div>
-                <div className="search-field-segment"><label>Total Călătorii</label><div style={{ fontWeight: '800' }}>{totalTrips}</div></div>
-                <div className="search-field-segment"><label>Locații Unice</label><div style={{ fontWeight: '800' }}>{uniqueLocations}</div></div>
-                <div className="search-field-segment"><label>Total Zile</label><div style={{ fontWeight: '800' }}>{totalDays}</div></div>
-                <button className="search-submit-btn" onClick={() => navigate('/places')}>LOCURI</button>
+                <div className="search-field-segment">
+                    <label>{lang === 'ro' ? "Total Călătorii" : "Total Trips"}</label>
+                    <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '1.2rem', marginTop: '2px' }}>{totalTrips}</div>
+                </div>
+                <div className="search-field-segment">
+                    <label>{lang === 'ro' ? "Locații Unice" : "Unique Locations"}</label>
+                    <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '1.2rem', marginTop: '2px' }}>{uniqueLocations}</div>
+                </div>
+                <div className="search-field-segment">
+                    <label>{lang === 'ro' ? "Total Zile" : "Total Days"}</label>
+                    <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '1.2rem', marginTop: '2px' }}>{totalDays}</div>
+                </div>
+                <button className="search-submit-btn" onClick={() => navigate('/places')}>
+                    {lang === 'ro' ? "LOCURI" : "PLACES"}
+                </button>
             </div>
 
+            {/* Grid Carduri Călătorii */}
             <div style={{ padding: '0 50px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '25px', flex: 1 }}>
                 {trips.map((trip) => {
                     const tripId = trip._id || trip.id;
+
+                    const isGenerated = trip.status === 'generated';
+                    const statusLabel = isGenerated ? (lang === 'ro' ? 'Generat' : 'Generated') : (lang === 'ro' ? 'Schiță' : 'Draft');
+                    const statusColor = isGenerated ? '#10b981' : '#f59e0b';
+
                     return (
                         <div key={tripId} className="form-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div>
-                                <h3 style={{ color: '#fff' }}>✈️ {trip.destination}</h3>
-                                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>📅 {formatDate(trip.start_date)} — {formatDate(trip.end_date)}</p>
+                                <h3 style={{ color: '#fff', margin: '0 0 8px 0' }}>✈️ {trip.destination}</h3>
+                                <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 10px 0' }}>
+                                    📅 {formatDate(trip.start_date)} — {formatDate(trip.end_date)}
+                                </p>
+
+                                <div style={{ display: 'inline-block', padding: '4px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', background: `${statusColor}20`, color: statusColor, border: `1px solid ${statusColor}40`, marginBottom: '10px' }}>
+                                    ● {statusLabel}
+                                </div>
                             </div>
-                            <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-                                <button onClick={() => navigate(`/trips/${tripId}`)} style={{ flex: 2, background: '#00adb5', color: '#fff', border: 'none', padding: '10px' }}>DETALII</button>
-                                <button onClick={() => handleDelete(tripId)} style={{ flex: 1, background: '#ef4444', color: '#fff', border: 'none', padding: '10px' }}>🗑️</button>
+
+                            <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
+                                <button onClick={() => navigate(`/trips/${tripId}`)} style={{ flex: 2, background: '#00adb5', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
+                                    {lang === 'ro' ? "DETALII" : "DETAILS"}
+                                </button>
+                                <button onClick={() => handleDelete(tripId)} style={{ flex: 1, background: '#ef4444', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer' }}>🗑️</button>
                             </div>
                         </div>
                     );
                 })}
             </div>
 
-            {/* 🌟 REPARATĂ: Acum stă fixată corect în dreapta ecranului pe Dashboard */}
+            {/* Bara Social Media Fixată */}
             <div
                 className="side-social-bar"
                 style={{
@@ -105,7 +133,7 @@ export default function Dashboard() {
                 <a href="https://twitter.com" target="_blank" rel="noreferrer">🐦</a>
             </div>
 
-            
+          
         </div>
     );
 }
