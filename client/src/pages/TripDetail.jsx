@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { TEXTS } from '../constants/texts';
 import DayCard from '../components/DayCard';
 import TripMap from '../components/TripMap';
+import WeatherWidget from '../components/WeatherWidget';
 
 export default function TripDetail() {
     const { id } = useParams();
@@ -43,7 +44,7 @@ export default function TripDetail() {
                 data.status = 'generated';
             }
 
-            // Salvăm destinația în localStorage pentru ca harta să o aibă la refresh
+            // Salvăm destinația în localStorage pentru ca harta și widgeturile să o aibă la refresh
             if (data?.destination) {
                 localStorage.setItem(`last_destination_${id}`, data.destination);
                 localStorage.setItem('last_active_destination', data.destination);
@@ -242,6 +243,7 @@ export default function TripDetail() {
                 </div>
             )}
 
+            {/* CARDUL PRINCIPAL CU DETALII DESPRE TRIP */}
             <div className="form-card" style={{ width: '90%', maxWidth: '1150px', position: 'relative', marginBottom: '30px', boxSizing: 'border-box' }}>
                 <div style={{ position: 'absolute', top: '24px', right: '24px' }}>
                     <span style={{
@@ -282,11 +284,18 @@ export default function TripDetail() {
                 </div>
             </div>
 
-            {/* 🌟 HARTA INTERACTIVĂ A CĂLĂTORIEI */}
+            {/* 🌤️ WIDGET METEO */}
+            {trip && trip.destination && (
+                <div style={{ width: '90%', maxWidth: '1150px' }}>
+                    <WeatherWidget destination={trip.destination} />
+                </div>
+            )}
+
+            {/* 📍 HARTA INTERACTIVĂ A CĂLĂTORIEI */}
             {trip && trip.destination && (
                 <div style={{ width: '90%', maxWidth: '1150px', marginBottom: '35px' }}>
                     <h3 style={{ margin: '0 0 12px 0', fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>
-                        📍 {lang === 'ro' ? "Harta Interactivă a Obiectivelor" : "Interactive Map of Locations"}
+                        📍 {lang === 'ro' ? "Harta Interactivă a Destinației" : "Interactive Map of Destination"}
                     </h3>
                     <TripMap
                         destination={trip.destination}
@@ -296,6 +305,7 @@ export default function TripDetail() {
                 </div>
             )}
 
+            {/* HEADER SECTIUNE ITINERARIU */}
             <div style={{ width: '90%', maxWidth: '1150px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '12px', marginBottom: '25px', boxSizing: 'border-box' }}>
                 <h3 style={{ margin: 0, fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>
                     🗺️ {t.LABELS?.ITINERARY || "Itinerariu"}
@@ -313,6 +323,7 @@ export default function TripDetail() {
                 )}
             </div>
 
+            {/* ZILELE ITINERARIULUI */}
             {hasGeneratedDays ? (
                 <div style={{
                     padding: '0 5%',
@@ -361,7 +372,7 @@ export default function TripDetail() {
                 </div>
             )}
 
-            {/* Bara Socială Fixată */}
+            {/* BARA SOCIALĂ FIXATĂ */}
             <div
                 className="side-social-bar"
                 style={{
