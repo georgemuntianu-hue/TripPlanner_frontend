@@ -3,10 +3,44 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const PrivateRoute = ({ children }) => {
-    const { isAuthenticated, loading } = useAuth();
-    const hasToken = !!localStorage.getItem('token');
+    const { user, loading, logout } = useAuth();
 
-    // Dacă încă se încarcă starea utilizatorului, afișăm un mesaj scurt de încărcare
+    // Verificăm dacă există token și dacă este încă VALID (ne-expirat)
+    const isTokenValid = () => {
+        const token = localStorage.getItem('token');
+        if (!token) return false;
+
+        try {
+            // Decodăm payload-ul token-ului JWT
+            const base64Url = token.split('.')[1];
+            if (!base64Url) return false;
+
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const jsonPayload = decodeURIComponent(
+                atob(base64)
+                    .split('')
+                    .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+                    .join('')
+            );
+            const decoded = JSON.parse(jsonPayload);
+
+            // Verificăm timestamp-ul de expirare (exp este în secunde)
+            if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+                console.warn("⚠️ Token-ul a expirat! Delogare din PrivateRoute...");
+                if (typeof logout === 'function') logout();
+                else localStorage.removeItem('token');
+                return false;
+            }
+
+            return true;
+        } catch (err) {
+            console.error("❌ Token invalid în PrivateRoute:", err);
+            localStorage.removeItem('token');
+            return false;
+        }
+    };
+
+    // Dacă încă se încarcă starea utilizatorului din AuthContext
     if (loading) {
         return (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#fff' }}>
@@ -15,54 +49,15 @@ const PrivateRoute = ({ children }) => {
         );
     }
 
-    // TE LASĂ SĂ TRECI dacă ești marcat ca autentificat în React SAU dacă ai deja un token valid în browser
-    if (isAuthenticated || hasToken) {
+    const hasValidToken = isTokenValid();
+
+    // TE LASĂ SĂ TRECI doar dacă user-ul există în context SAU dacă token-ul din browser este valid
+    if (user || hasValidToken) {
         return children;
     }
 
-    // Dacă nu ești logat și nu ai nici token, abia atunci te trimite pe ecranul cu palmier
-    return (
-        <div style={styles.container}>
-            <div style={styles.card}>
-                <span style={{ fontSize: '3rem' }}>🌴</span>
-                <h2 style={styles.title}>Bine ați venit!</h2>
-                <p style={styles.text}>
-                    Pentru a putea planifica următoarea ta aventură și pentru a accesa serviciile noastre premium, este necesar să te autentifici în contul tău.
-                </p>
-                <Navigate to="/login" replace />
-            </div>
-        </div>
-    );
-};
-
-const styles = {
-    container: {
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '80vh',
-        padding: '16px'
-    },
-    card: {
-        backgroundColor: '#ffffff',
-        borderRadius: '16px',
-        padding: '40px 24px',
-        maxWidth: '450px',
-        width: '100%',
-        textAlign: 'center',
-        boxShadow: '0 10px 25px rgba(0,0,0,0.1)'
-    },
-    title: {
-        color: '#081712',
-        fontSize: '1.8rem',
-        margin: '16px 0'
-    },
-    text: {
-        color: '#4a5568',
-        fontSize: '1rem',
-        lineHeight: '1.6',
-        marginBottom: '24px'
-    }
+    // Dacă token-ul lipsește sau a expirat, redirecționăm la /login
+    return <Navigate to="/login" replace />;
 };
 
 export default PrivateRoute;

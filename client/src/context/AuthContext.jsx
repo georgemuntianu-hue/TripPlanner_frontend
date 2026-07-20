@@ -7,6 +7,16 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    const logout = () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('loginTime');
+        setUser(null);
+        // Redirecționăm la login dacă e nevoie
+        if (window.location.pathname !== '/login') {
+            window.location.href = '/login';
+        }
+    };
+
     useEffect(() => {
         // La pornirea aplicației, verificăm dacă avem deja un token valid în browser
         const token = localStorage.getItem('token');
@@ -22,10 +32,17 @@ export const AuthProvider = ({ children }) => {
                         .join('')
                 );
                 const decoded = JSON.parse(jsonPayload);
-                setUser(decoded);
+
+                // Verificăm dacă token-ul e expirat (exp e în secunde)
+                if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+                    console.warn("Token expirat la inițializare.");
+                    logout();
+                } else {
+                    setUser(decoded);
+                }
             } catch (e) {
                 console.error("Token-ul stocat este invalid:", e);
-                localStorage.removeItem('token');
+                logout();
             }
         }
         setLoading(false);
@@ -44,14 +61,37 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const logout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('loginTime');
-        setUser(null);
+    // 🌟 PASUL 4 DIN TASK: Helper-ul fetchWithAuth definit cu gestionare 401
+    const fetchWithAuth = async (url, options = {}) => {
+        const token = localStorage.getItem('token');
+
+        const headers = {
+            'Content-Type': 'application/json',
+            ...(options.headers || {}),
+        };
+
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        try {
+            const response = await fetch(url, { ...options, headers });
+
+            // Dacă serverul întoarce 401 (Unauthorized / Token Expirat), executăm logout()
+            if (response.status === 401) {
+                console.warn("⚠️ Token invalid sau expirat (401). Delogare automată...");
+                logout();
+                throw new Error("Sesiune expirată. A fost efectuat logout.");
+            }
+
+            return response;
+        } catch (error) {
+            throw error;
+        }
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, loading }}>
+        <AuthContext.Provider value={{ user, login, logout, fetchWithAuth, loading }}>
             {!loading && children}
         </AuthContext.Provider>
     );

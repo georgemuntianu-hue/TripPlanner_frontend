@@ -20,10 +20,30 @@ export default function Dashboard() {
 
     // Algoritmul inteligent de calcul pentru statistici
     const totalTrips = trips.length;
+
+    // 🌟 REPARAT: Calcul matematic exact al zilelor bazat pe intervalul start_date - end_date
     const totalDays = trips.reduce((sum, trip) => {
-        if (trip.days && Array.isArray(trip.days)) return sum + trip.days.length;
-        return sum + 1;
+        // 1. Dacă backend-ul trimite deja un array valid de zile, le adunăm pe cele existente
+        if (trip.days && Array.isArray(trip.days) && trip.days.length > 0) {
+            return sum + trip.days.length;
+        }
+
+        // 2. Altfel, calculăm exact diferența dintre data de început și data de sfârșit
+        if (trip.start_date && trip.end_date) {
+            const start = new Date(trip.start_date);
+            const end = new Date(trip.end_date);
+
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+                const diffTime = Math.abs(end - start);
+                // Calculăm numărul de zile și adăugăm +1 pentru a include și ziua de început
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                return sum + diffDays;
+            }
+        }
+
+        return sum;
     }, 0);
+
     const uniqueLocations = new Set(trips.map(t => t.destination?.trim().toLowerCase())).size;
 
     useEffect(() => {
