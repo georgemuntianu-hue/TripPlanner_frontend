@@ -1,15 +1,14 @@
 // Cale salvare: client/src/components/DayCard.jsx
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useLanguage } from '../context/LanguageContext'; // Importăm contextul de limbă
+import { useLanguage } from '../context/LanguageContext';
 
 export default function DayCard({ day, index, tripId, onSavePlace, savedPlaces = [], onDeletePlace }) {
     const navigate = useNavigate();
-    const { lang } = useLanguage(); // Preluăm limba selectată curent
+    const { lang } = useLanguage();
 
     const [newPlace, setNewPlace] = useState('');
 
-    // Traduceri rapide dedicate exclusiv structurii cardului de zi
     const localLabels = {
         ro: {
             day: "Ziua",
@@ -37,7 +36,6 @@ export default function DayCard({ day, index, tripId, onSavePlace, savedPlaces =
         }
     }[lang] || { ro: {} };
 
-    // Extagem în siguranță datele zilei, indiferent de formatul bazei de date (camelCase / snake_case)
     const dayNumber = day.dayNumber || day.day_number || (index + 1);
     const dayTitle = day.title || `${localLabels.day} ${dayNumber}`;
     const morningText = day.morning || localLabels.noActivities;
@@ -67,8 +65,7 @@ export default function DayCard({ day, index, tripId, onSavePlace, savedPlaces =
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3 style={{ margin: 0, fontSize: '1.4rem', color: '#fff' }}># {dayTitle}</h3>
                 <button
-                    // CUM ESTE ACUM:
-                    onClick={() => navigate(`/trips/${tripId}/edit/${dayNumber}`)}
+                    onClick={() => navigate(`/trips/${tripId}/edit-day/${dayNumber}`)}
                     style={{
                         background: '#14b8a6',
                         color: '#fff',
@@ -124,13 +121,12 @@ export default function DayCard({ day, index, tripId, onSavePlace, savedPlaces =
                 )}
             </div>
 
-            {/* Secțiune Locații de vizitat (MySQL integration) */}
+            {/* Secțiune Locații de vizitat */}
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '15px', marginTop: '5px' }}>
                 <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#94a3b8', textTransform: 'uppercase', display: 'block', marginBottom: '10px' }}>
                     📌 {localLabels.savedPlaces} ({savedPlaces.length})
                 </span>
 
-                {/* Listă locuri salvate */}
                 {savedPlaces.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                         {savedPlaces.map((place, idx) => (
@@ -156,7 +152,6 @@ export default function DayCard({ day, index, tripId, onSavePlace, savedPlaces =
                     </div>
                 )}
 
-                {/* Formular rapid adăugare loc direct pe zi */}
                 <form onSubmit={handleAddClick} style={{ display: 'flex', gap: '8px' }}>
                     <input
                         type="text"

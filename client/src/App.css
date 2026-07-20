@@ -9,7 +9,8 @@ html, body {
     background-color: #0e1011; /* Fundalul închis la culoare al întregii aplicații */
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #ffffff;
-    overflow-x: hidden;
+    overflow-x: hidden; /* Evită scroll-ul orizontal nedorit pe mobil */
+    touch-action: manipulation; /* Optimizare viteză tap pe telefoane */
 }
 
 /* Containerul principal trimis de tine în App.jsx */
@@ -30,7 +31,7 @@ html, body {
     box-sizing: border-box;
 }
 
-/* Canvas-ul principal cu imaginea de fundal (marea/plaja) centrată */
+/* Canvas-ul principal cu imaginea de fundal centrată */
 .app-canvas {
     display: flex;
     flex-direction: column;
@@ -47,7 +48,7 @@ html, body {
    2. ELEMENTE DE DESIGN (Carduri, Formulare Orizontale & Titluri)
    ========================================================================== */
 
-/* Cardurile elegante închise la culoare (pe care le folosești pe pagini) */
+/* Cardurile elegante închise la culoare */
 .form-card {
     background: rgba(21, 24, 26, 0.6) !important;
     backdrop-filter: blur(12px);
@@ -59,7 +60,7 @@ html, body {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
-/* Bara orizontală albă (Macheta folosită la adăugări și autentificare) */
+/* Bara orizontală albă */
 .search-horizontal-bar {
     background: #ffffff;
     border-radius: 12px;
@@ -108,6 +109,7 @@ html, body {
     transition: all 0.2s ease-in-out;
     text-transform: uppercase;
     letter-spacing: 0.03em;
+    min-height: 44px; /* Înălțime minimă standard tactilă */
 }
 
     .search-submit-btn:hover {
@@ -154,10 +156,9 @@ html, body {
     width: 45px;
     box-sizing: border-box;
     box-shadow: -4px 0 15px rgba(0,0,0,0.3);
-    pointer-events: auto; /* Permite click-urile pe iconițe obligatoriu */
+    pointer-events: auto;
 }
 
-    /* Stilul link-urilor din interiorul barei sociale */
     .side-social-bar a, .side-social-bar-local a {
         color: #ffffff !important;
         text-decoration: none !important;
@@ -167,13 +168,12 @@ html, body {
         transition: transform 0.2s ease-in-out;
     }
 
-        /* Efect discret la trecerea mouse-ului */
         .side-social-bar a:hover, .side-social-bar-local a:hover {
             transform: scale(1.18);
         }
 
 /* ==========================================================================
-   4. APARTAMENT FOOTER (Fixat regulamentar la bază)
+   4. FOOTER (Fixat regulamentar la bază)
    ========================================================================== */
 .app-footer {
     background-color: #111416;
@@ -205,3 +205,183 @@ html, body {
         color: #008c94;
         text-decoration: underline;
     }
+
+/* ==========================================================================
+   5. OPTIMIZĂRI RESPONSIVE PENTRU MOBIL & TELEFOANE (Media Queries)
+   ========================================================================== */
+@media (max-width: 768px) {
+    /* Reducem padding-ul sus/jos pe mobil ca să nu existe spațiu gol mare */
+    .app-canvas {
+        padding: 100px 15px 100px 15px;
+    }
+
+    /* Transformăm bara albă orizontală într-o listă verticală fluidă */
+    .search-horizontal-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 15px;
+    }
+
+    .search-field-segment input {
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 4px;
+    }
+
+    /* Titlul se scalează automat pentru ecrane mai mici */
+    .main-travel-title {
+        font-size: 2.8rem;
+    }
+
+    .page-title-compact {
+        font-size: 2rem;
+    }
+
+    /* Cardurile primesc mai puțin padding pe mobil */
+    .form-card {
+        padding: 20px;
+    }
+
+    /* Footer-ul se așează pe 2 rânduri dacă nu încap textele */
+    .footer-content {
+        height: auto;
+        padding: 15px;
+        flex-direction: column;
+        gap: 8px;
+        text-align: center;
+    }
+
+    /* Ascundem bara socială pe mobil ca să nu acopere textul din dreapta */
+    .side-social-bar {
+        display: none !important;
+    }
+}
+/* ==========================================================================
+   6. BARA DE NAVIGARE RESPONSIVĂ (HAMBURGER MENU PENTRU MOBIL)
+   ========================================================================== */
+.main-navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 70px;
+    background: rgba(18, 22, 26, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    z-index: 9999;
+}
+
+.navbar-container {
+    max-width: 1200px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.navbar-brand {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #ffffff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+    .navbar-brand span {
+        color: #00adb5;
+    }
+
+/* Stiluri Meniu Desktop */
+.navbar-menu {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.nav-link-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+    .nav-link-btn:hover, .nav-link-btn.active {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+.lang-toggle-btn {
+    background: rgba(0, 173, 181, 0.15);
+    border: 1px solid #00adb5;
+    color: #00adb5;
+    padding: 6px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+.logout-btn {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+/* Butonul de 3 linii ascuns pe Desktop */
+.hamburger-btn {
+    display: none;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 1.8rem;
+    cursor: pointer;
+    padding: 4px;
+}
+
+/* 🌟 REGLA DEDICATĂ PENTRU TELEFOANE / ECRANE MICI (< 768px) */
+@media (max-width: 768px) {
+    .hamburger-btn {
+        display: block; /* Afișăm butonul ☰ */
+    }
+
+    /* Meniul se transformă într-o casetă verticală dropdown */
+    .navbar-menu {
+        display: none; /* Ascuns implicit */
+        position: absolute;
+        top: 70px;
+        left: 0;
+        width: 100%;
+        background: #12161a;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        flex-direction: column;
+        padding: 20px;
+        gap: 15px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+
+        /* Când se apasă pe ☰, adăugăm clasa 'active' și afișăm meniul */
+        .navbar-menu.active {
+            display: flex;
+        }
+
+    .nav-link-btn, .lang-toggle-btn, .logout-btn {
+        width: 100%;
+        text-align: center;
+        padding: 12px;
+        font-size: 1rem;
+    }
+}

@@ -1,3 +1,4 @@
+// Cale salvare: client/src/pages/Dashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getTrips, deleteTrip } from '../api/trips';
@@ -41,12 +42,20 @@ export default function Dashboard() {
     }, []);
 
     const handleDelete = async (id) => {
-        if (window.confirm(t.MESSAGES?.CONFIRM_DELETE || "Sigur doriți să ștergeți?")) {
+        if (!id) return;
+
+        const confirmMsg = t.MESSAGES?.CONFIRM_DELETE || (lang === 'ro' ? "Sigur doriți să ștergeți?" : "Are you sure you want to delete?");
+
+        if (window.confirm(confirmMsg)) {
             try {
                 await deleteTrip(id);
-                setTrips(prev => prev.filter(trip => trip._id !== id && trip.id !== id));
+                setTrips(prev => prev.filter(trip => {
+                    const currentTripId = (trip._id || trip.id)?.toString();
+                    return currentTripId !== id.toString();
+                }));
             } catch (err) {
-                alert(t.MESSAGES?.ERROR_DELETE_TRIP || "Eroare.");
+                console.error("Eroare la ștergerea călătoriei:", err);
+                alert(t.MESSAGES?.ERROR_DELETE_TRIP || (lang === 'ro' ? "Eroare la ștergere." : "Error deleting trip."));
             }
         }
     };
@@ -54,38 +63,156 @@ export default function Dashboard() {
     if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Loading..."}</h2></div>;
 
     return (
-        <div className="app-canvas" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <div className="app-canvas" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', width: '100%', boxSizing: 'border-box' }}>
 
+            {/* Titlu Pagină */}
             <div style={{ textAlign: 'center', marginBottom: '30px', padding: '0 20px', marginTop: '40px' }}>
                 <h1 className="main-travel-title">TRAVEL</h1>
                 <p className="main-travel-subtitle">{lang === 'ro' ? "Descoperă destinații noi." : "Discover new destinations."}</p>
             </div>
 
-            {/* 🌟 BARA ORIZONTALĂ TRADUSĂ DINAMIC */}
-            <div className="search-horizontal-bar">
-                <div className="search-field-segment" onClick={() => navigate('/trips/create')} style={{ cursor: 'pointer' }}>
-                    <label>{lang === 'ro' ? "Planifică" : "Plan"}</label>
-                    <div style={{ color: '#00adb5', fontWeight: 'bold' }}>➕ {lang === 'ro' ? "Adaugă Călătorie" : "Add Trip"}</div>
+            {/* 🌟 BARA RESPONSIVĂ DE STATISTICI & ACȚIUNI */}
+            <div className="dashboard-stats-bar">
+                <style>{`
+                    .dashboard-stats-bar {
+                        background: #ffffff;
+                        border-radius: 16px;
+                        padding: 15px 20px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 15px;
+                        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+                        width: 90%;
+                        max-width: 1050px;
+                        margin: 0 auto 30px auto;
+                        box-sizing: border-box;
+                    }
+
+                    .stats-segment {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 4px;
+                        text-align: center;
+                        flex: 1;
+                        border-right: 1px solid #e2e8f0;
+                        padding: 0 5px;
+                    }
+
+                    .stats-segment:last-of-type {
+                        border-right: none;
+                    }
+
+                    .stats-label {
+                        font-size: 0.7rem;
+                        font-weight: 700;
+                        color: #64748b;
+                        text-transform: uppercase;
+                        letter-spacing: 0.05em;
+                    }
+
+                    .stats-value {
+                        font-weight: 800;
+                        color: #1e293b;
+                        font-size: 1.2rem;
+                    }
+
+                    .stats-btn-add {
+                        color: #00adb5;
+                        font-weight: bold;
+                        font-size: 0.95rem;
+                        cursor: pointer;
+                        transition: transform 0.2s;
+                    }
+
+                    .stats-btn-add:hover {
+                        transform: scale(1.05);
+                    }
+
+                    .stats-places-btn {
+                        background: #00adb5;
+                        color: #ffffff;
+                        border: none;
+                        padding: 10px 20px;
+                        font-size: 0.85rem;
+                        font-weight: 700;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        text-transform: uppercase;
+                        letter-spacing: 0.03em;
+                        transition: all 0.2s;
+                        white-space: nowrap;
+                    }
+
+                    /* 📱 OPTIMIZARE MOBIL (< 768px) */
+                    @media (max-width: 768px) {
+                        .dashboard-stats-bar {
+                            flex-direction: column;
+                            padding: 15px;
+                            gap: 15px;
+                            background: rgba(255, 255, 255, 0.95);
+                            backdrop-filter: blur(10px);
+                        }
+
+                        .stats-grid-mobile {
+                            display: grid !important;
+                            grid-template-columns: 1fr 1fr;
+                            gap: 12px;
+                            width: 100%;
+                        }
+
+                        .stats-segment {
+                            border-right: none !important;
+                            background: #f8fafc;
+                            padding: 10px;
+                            border-radius: 10px;
+                            border: 1px solid #e2e8f0;
+                        }
+
+                        .stats-places-btn {
+                            width: 100%;
+                            height: 44px;
+                            font-size: 0.95rem;
+                        }
+                    }
+                `}</style>
+
+                {/* Container Statistici (pe mobil devine Grid 2x2) */}
+                <div className="stats-grid-mobile" style={{ display: 'flex', flex: 1, alignItems: 'center' }}>
+
+                    {/* Adaugă Călătorie */}
+                    <div className="stats-segment" onClick={() => navigate('/trips/create')} style={{ cursor: 'pointer' }}>
+                        <span className="stats-label">{lang === 'ro' ? "Planifică" : "Plan"}</span>
+                        <div className="stats-btn-add">➕ {lang === 'ro' ? "Adaugă Călătorie" : "Add Trip"}</div>
+                    </div>
+
+                    {/* Total Călătorii */}
+                    <div className="stats-segment">
+                        <span className="stats-label">{lang === 'ro' ? "Total Călătorii" : "Total Trips"}</span>
+                        <div className="stats-value">{totalTrips}</div>
+                    </div>
+
+                    {/* Locații Unice */}
+                    <div className="stats-segment">
+                        <span className="stats-label">{lang === 'ro' ? "Locații Unice" : "Unique Locations"}</span>
+                        <div className="stats-value">{uniqueLocations}</div>
+                    </div>
+
+                    {/* Total Zile */}
+                    <div className="stats-segment">
+                        <span className="stats-label">{lang === 'ro' ? "Total Zile" : "Total Days"}</span>
+                        <div className="stats-value">{totalDays}</div>
+                    </div>
                 </div>
-                <div className="search-field-segment">
-                    <label>{lang === 'ro' ? "Total Călătorii" : "Total Trips"}</label>
-                    <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '1.2rem', marginTop: '2px' }}>{totalTrips}</div>
-                </div>
-                <div className="search-field-segment">
-                    <label>{lang === 'ro' ? "Locații Unice" : "Unique Locations"}</label>
-                    <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '1.2rem', marginTop: '2px' }}>{uniqueLocations}</div>
-                </div>
-                <div className="search-field-segment">
-                    <label>{lang === 'ro' ? "Total Zile" : "Total Days"}</label>
-                    <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '1.2rem', marginTop: '2px' }}>{totalDays}</div>
-                </div>
-                <button className="search-submit-btn" onClick={() => navigate('/places')}>
-                    {lang === 'ro' ? "LOCURI" : "PLACES"}
+
+                {/* Buton LOCURI */}
+                <button className="stats-places-btn" onClick={() => navigate('/places')}>
+                    📍 {lang === 'ro' ? "LOCURI" : "PLACES"}
                 </button>
             </div>
 
             {/* Grid Carduri Călătorii */}
-            <div style={{ padding: '0 50px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '25px', flex: 1 }}>
+            <div style={{ padding: '0 5%', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '25px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
                 {trips.map((trip) => {
                     const tripId = trip._id || trip.id;
 
@@ -96,7 +223,7 @@ export default function Dashboard() {
                     return (
                         <div key={tripId} className="form-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div>
-                                <h3 style={{ color: '#fff', margin: '0 0 8px 0' }}>✈️ {trip.destination}</h3>
+                                <h3 style={{ color: '#fff', margin: '0 0 8px 0', wordBreak: 'break-word' }}>✈️ {trip.destination}</h3>
                                 <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 10px 0' }}>
                                     📅 {formatDate(trip.start_date)} — {formatDate(trip.end_date)}
                                 </p>
@@ -107,10 +234,12 @@ export default function Dashboard() {
                             </div>
 
                             <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
-                                <button onClick={() => navigate(`/trips/${tripId}`)} style={{ flex: 2, background: '#00adb5', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
+                                <button onClick={() => navigate(`/trips/${tripId}`)} style={{ flex: 3, background: '#00adb5', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer', fontWeight: 'bold', borderRadius: '6px' }}>
                                     {lang === 'ro' ? "DETALII" : "DETAILS"}
                                 </button>
-                                <button onClick={() => handleDelete(tripId)} style={{ flex: 1, background: '#ef4444', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer' }}>🗑️</button>
+                                <button onClick={() => handleDelete(tripId)} style={{ flex: 1, background: '#ef4444', color: '#fff', border: 'none', padding: '10px', cursor: 'pointer', borderRadius: '6px', fontSize: '1.1rem' }}>
+                                    🗑️
+                                </button>
                             </div>
                         </div>
                     );
@@ -133,7 +262,6 @@ export default function Dashboard() {
                 <a href="https://twitter.com" target="_blank" rel="noreferrer">🐦</a>
             </div>
 
-          
         </div>
     );
 }

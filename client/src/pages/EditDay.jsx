@@ -6,10 +6,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { TEXTS } from '../constants/texts';
 
 export default function EditDay() {
-    const { id, dayId: urlDayId } = useParams();
-    const dayId = urlDayId || "1";
-    const navigate = useNavigate();
+    // 🌟 REPARAT: Suportăm ambele denumiri de parametri din URL (id/tripId și dayId/dayNumber)
+    const params = useParams();
+    const id = params.id || params.tripId;
+    const dayId = params.dayId || params.dayNumber || "1";
 
+    const navigate = useNavigate();
     const { lang } = useLanguage();
     const t = TEXTS[lang] || TEXTS.ro;
 
@@ -24,7 +26,7 @@ export default function EditDay() {
 
     const [originalData, setOriginalData] = useState(null);
 
-    // Traduceri rapide pentru componentele specifice acestei pagini - ACUM STRICT LOCALIZATE
+    // Traduceri rapide pentru componentele specifice acestei pagini
     const localLabels = {
         ro: {
             backBtn: "← Înapoi la Călătorie",
@@ -184,7 +186,6 @@ export default function EditDay() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        // Structura pe care o salvăm local în caz că serverul dă eroare
         const updatedDayInfo = {
             id: dayId,
             dayNumber: parseInt(dayId),
@@ -198,7 +199,6 @@ export default function EditDay() {
         try {
             const token = localStorage.getItem('token');
 
-            // Trimitem update-ul către backend
             const response = await fetch(`http://localhost:3001/api/trips/${id}/days/${dayId}`, {
                 method: 'PUT',
                 headers: {
@@ -215,7 +215,6 @@ export default function EditDay() {
             });
 
             if (response.ok) {
-                // Salvăm și local ca să fim siguri că datele se mențin la refresh instant
                 const localSavedActs = JSON.parse(localStorage.getItem(`trip_activities_${id}`)) || {};
                 localSavedActs[dayId] = updatedDayInfo;
                 localStorage.setItem(`trip_activities_${id}`, JSON.stringify(localSavedActs));
@@ -228,7 +227,6 @@ export default function EditDay() {
         } catch (err) {
             console.error("Eroare la scrierea în SQL. Aplicăm fallback local:", err);
 
-            // 🔥 TRUC DE URGENȚĂ: Dacă crapă baza de date, salvăm în localStorage!
             const localSavedActs = JSON.parse(localStorage.getItem(`trip_activities_${id}`)) || {};
             localSavedActs[dayId] = updatedDayInfo;
             localStorage.setItem(`trip_activities_${id}`, JSON.stringify(localSavedActs));
@@ -246,11 +244,11 @@ export default function EditDay() {
             className="app-canvas"
             style={{
                 paddingTop: '140px',
-                paddingBottom: '120px', // Spatiu de protectie pentru footer
+                paddingBottom: '120px',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
-                position: 'relative',  // Fixeaza footer-ul in relatie cu acest div
-                minHeight: '100vh',     // Impinge footer-ul complet la fundul ecranului
+                justify: 'flex-start',
+                position: 'relative',
+                minHeight: '100vh',
                 boxSizing: 'border-box'
             }}
         >
@@ -357,14 +355,22 @@ export default function EditDay() {
                 </form>
             </div>
 
-            {/* Float Social Media */}
-            <div className="side-social-bar">
+            {/* 🌟 REPARATĂ: Bara Social Media Fixată corect */}
+            <div
+                className="side-social-bar"
+                style={{
+                    position: 'fixed',
+                    right: '0px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    zIndex: 999999
+                }}
+            >
                 <a href="https://facebook.com" target="_blank" rel="noreferrer">𝕗</a>
                 <a href="https://instagram.com" target="_blank" rel="noreferrer">📷</a>
                 <a href="https://twitter.com" target="_blank" rel="noreferrer">🐦</a>
             </div>
 
-            {/* Componenta Footer blocată constant pe fundul paginii */}
             <footer
                 className="app-footer"
                 style={{
