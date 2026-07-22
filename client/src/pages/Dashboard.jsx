@@ -19,13 +19,12 @@ export default function Dashboard() {
         return dateString.split('T')[0];
     };
 
-    // 🌟 CĂUTARE AUTOMATĂ DUBLĂ (RO + EN) + FALLBACK HD UNSPLASH
+    // 🌟 CĂUTARE AUTOMATĂ DUBLĂ (RO + EN) CU FALLBACK HD GARANTAT
     const fetchLocationImage = async (destinationName, tripId) => {
         if (!destinationName) return;
 
         const cleanName = destinationName.trim();
 
-        // Traduceri rapide pentru căutare exactă pe Wikipedia
         const translations = {
             'roma': 'Rome',
             'londra': 'London',
@@ -39,7 +38,7 @@ export default function Dashboard() {
         const queryEn = translations[cleanName.toLowerCase()] || cleanName;
 
         try {
-            // 1. Încercăm pe Wikipedia Engleză (are cele mai multe poze HD)
+            // 1. Wikipedia EN
             let wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(queryEn)}`;
             let response = await fetch(wikiUrl);
 
@@ -54,7 +53,7 @@ export default function Dashboard() {
                 }
             }
 
-            // 2. Încercăm pe Wikipedia Română dacă prima cerere nu a dat imagine
+            // 2. Wikipedia RO
             wikiUrl = `https://ro.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanName)}`;
             response = await fetch(wikiUrl);
 
@@ -66,17 +65,15 @@ export default function Dashboard() {
                 }
             }
         } catch (e) {
-            console.warn("Wikipedia fetch failed, fallback to Unsplash HD...");
+            console.warn("Wikipedia fetch failed, fallback to static image...");
         }
 
-        // 3. Fallback direct Unsplash HD garantat dacă Wikipedia nu are poze
-        const unsplashHdUrl = `https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop`;
-        const dynamicUnsplash = `https://source.unsplash.com/800x600/?${encodeURIComponent(queryEn)},landscape,city`;
-
-        setTripImages(prev => ({ ...prev, [tripId]: dynamicUnsplash || unsplashHdUrl }));
+        // 3. Fallback direct cu peisaj HD (fără api-ul închis source.unsplash)
+        const fallbackHdUrl = `https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop`;
+        setTripImages(prev => ({ ...prev, [tripId]: fallbackHdUrl }));
     };
 
-    // Algoritmul de calcul pentru statistici
+    // Statistica
     const totalTrips = trips.length;
 
     const totalDays = trips.reduce((sum, trip) => {
@@ -105,7 +102,6 @@ export default function Dashboard() {
                 const validTrips = Array.isArray(data) ? data : [];
                 setTrips(validTrips);
 
-                // Căutăm automat pozele specifice pentru fiecare călătorie din listă
                 validTrips.forEach(trip => {
                     const tripId = trip._id || trip.id;
                     if (trip.destination) {
@@ -141,15 +137,17 @@ export default function Dashboard() {
         }
     };
 
-    if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Loading..."}</h2></div>;
+    if (loading) return <div style={{ padding: '60px 20px', textAlign: 'center', color: '#fff' }}><h2>{t.LABELS?.LOADING || "Se încarcă..."}</h2></div>;
 
     return (
         <div className="app-canvas" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', width: '100%', boxSizing: 'border-box', paddingBottom: '80px' }}>
 
             {/* Titlu Pagină */}
-            <div style={{ textAlign: 'center', marginBottom: '30px', padding: '0 20px', marginTop: '40px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '30px', padding: '0 20px', marginTop: '20px' }}>
                 <h1 className="main-travel-title">TRAVEL</h1>
-                <p className="main-travel-subtitle">{lang === 'ro' ? "Descoperă destinații noi." : "Discover new destinations."}</p>
+                <p className="main-travel-subtitle" style={{ color: '#94a3b8', margin: '8px 0 0 0' }}>
+                    {lang === 'ro' ? "Descoperă destinații noi." : "Discover new destinations."}
+                </p>
             </div>
 
             {/* BARA RESPONSIVĂ DE STATISTICI & ACȚIUNI */}
@@ -164,7 +162,7 @@ export default function Dashboard() {
                         justify-content: space-between;
                         gap: 15px;
                         box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-                        width: 90%;
+                        width: 100%;
                         max-width: 1050px;
                         margin: 0 auto 30px auto;
                         box-sizing: border-box;
@@ -225,12 +223,11 @@ export default function Dashboard() {
                         white-space: nowrap;
                     }
 
-                    /* GRID DESTINAȚII */
                     .destination-grid {
                         display: grid;
                         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
                         gap: 25px;
-                        width: 90%;
+                        width: 100%;
                         max-width: 1050px;
                         margin: 0 auto;
                     }
@@ -352,7 +349,7 @@ export default function Dashboard() {
                 </button>
             </div>
 
-            {/* GRID DESTINAȚII CU POZE SPECIFICE CĂUTATE AUTOMAT */}
+            {/* GRID DESTINAȚII */}
             <div style={{ textAlign: 'center', margin: '20px 0 30px 0' }}>
                 <h2 style={{ color: '#ffffff', fontSize: '1.8rem', fontWeight: '800', margin: '0 0 6px 0' }}>
                     {lang === 'ro' ? "Destinațiile Tale Salvate" : "Your Saved Destinations"}
@@ -362,35 +359,45 @@ export default function Dashboard() {
                 </p>
             </div>
 
-            <div className="destination-grid">
-                {trips.map((trip) => {
-                    const tripId = trip._id || trip.id;
-                    const imageUrl = tripImages[tripId] || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop";
+            {trips.length === 0 ? (
+                <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.05)', padding: '40px', borderRadius: '16px', margin: '0 auto', maxWidth: '600px' }}>
+                    <p style={{ color: '#cbd5e1', fontSize: '1.1rem', marginBottom: '20px' }}>
+                        {lang === 'ro' ? "Nu ai nicio călătorie salvată încă." : "You have no saved trips yet."}
+                    </p>
+                    <button className="stats-places-btn" onClick={() => navigate('/trips/create')}>
+                        ➕ {lang === 'ro' ? "Creează prima ta călătorie" : "Create your first trip"}
+                    </button>
+                </div>
+            ) : (
+                <div className="destination-grid">
+                    {trips.map((trip) => {
+                        const tripId = trip._id || trip.id;
+                        const imageUrl = tripImages[tripId] || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop";
 
-                    return (
-                        <div key={tripId} className="dest-card" onClick={() => navigate(`/trips/${tripId}`)}>
-                            <div className="dest-card-img-container">
-                                <img
-                                    src={imageUrl}
-                                    alt={trip.destination}
-                                    className="dest-card-img"
-                                    loading="lazy"
-                                    onError={(e) => {
-                                        // Fallback garantat cu peisaj
-                                        e.target.src = "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=800&auto=format&fit=crop";
-                                    }}
-                                />
+                        return (
+                            <div key={tripId} className="dest-card" onClick={() => navigate(`/trips/${tripId}`)}>
+                                <div className="dest-card-img-container">
+                                    <img
+                                        src={imageUrl}
+                                        alt={trip.destination}
+                                        className="dest-card-img"
+                                        loading="lazy"
+                                        onError={(e) => {
+                                            e.target.src = "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=800&auto=format&fit=crop";
+                                        }}
+                                    />
+                                </div>
+                                <div className="dest-card-banner">
+                                    <span>✈️ {trip.destination}</span>
+                                    <button className="dest-card-delete" title="Șterge" onClick={(e) => handleDelete(e, tripId)}>
+                                        🗑️
+                                    </button>
+                                </div>
                             </div>
-                            <div className="dest-card-banner">
-                                <span>✈️ {trip.destination}</span>
-                                <button className="dest-card-delete" title="Șterge" onClick={(e) => handleDelete(e, tripId)}>
-                                    🗑️
-                                </button>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+                        );
+                    })}
+                </div>
+            )}
 
             {/* Bara Social Media Fixată */}
             <div

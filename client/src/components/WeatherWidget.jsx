@@ -8,9 +8,9 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
 
     const [weatherData, setWeatherData] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [isTooFarInFuture, setIsTooFarInFuture] = useState(false);
     const scrollRef = useRef(null);
 
-    // Dicționar de traduceri pentru componentele widget-ului
     const labels = {
         ro: {
             title: "PROGNOZĂ METEO",
@@ -18,6 +18,14 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
             slide: "👉 Glisează spre dreapta",
             day: "Ziua",
             loading: "Se încarcă prognoza meteo pentru",
+            tooFarTitle: "ℹ️ Prognoză meteo indisponibilă momentan",
+            tooFarMessage: "Datele călătoriei sunt prea departe în viitor. API-urile meteo oferă prognoze exacte doar cu 14 zile înainte.",
+            recommendationsTitle: "💡 Recomandări generale de călătorie:",
+            recommendationList: [
+                "Verifică clima istorică/sezonieră a destinației înainte de a împacheta.",
+                "Asigură-te că ai haine adecvate anotimpului (ex: protecție solară sau îmbrăcăminte impermeabilă).",
+                "Revino pe această pagină cu 7-10 zile înainte de plecare pentru prognoza exactă în timp real!"
+            ],
             conditions: {
                 sunny: 'Însorit',
                 partlyCloudy: 'Parțial înnorat',
@@ -35,6 +43,14 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
             slide: "👉 Scroll right",
             day: "Day",
             loading: "Loading weather forecast for",
+            tooFarTitle: "ℹ️ Weather forecast currently unavailable",
+            tooFarMessage: "Your trip dates are too far in the future. Weather APIs only provide accurate forecasts up to 14 days in advance.",
+            recommendationsTitle: "💡 General travel recommendations:",
+            recommendationList: [
+                "Check the destination's seasonal historical climate before packing.",
+                "Ensure you bring season-appropriate clothing (e.g., sun protection or rain gear).",
+                "Revisit this page 7-10 days before departure for real-time accurate weather forecast!"
+            ],
             conditions: {
                 sunny: 'Sunny',
                 partlyCloudy: 'Partly Cloudy',
@@ -50,7 +66,6 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
 
     const t = labels[lang] || labels.en;
 
-    // Helper pentru starea vremii (Coduri WMO de la Open-Meteo)
     const getWeatherDetails = (code) => {
         const cond = t.conditions;
         if (code === 0) return { label: cond.sunny, icon: '☀️' };
@@ -67,41 +82,62 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
         const fetchWeather = async () => {
             if (!destination) return;
             setLoading(true);
+            setIsTooFarInFuture(false);
 
             try {
-                // 1. Coordonatele orașului
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                let tripStart = new Date(startDate);
+                let tripEnd = new Date(endDate);
+
+                if (isNaN(tripStart) || isNaN(tripEnd)) {
+                    tripStart = new Date();
+                    tripEnd = new Date();
+                }
+
+                // Calculăm câte zile sunt de azi până la startul călătoriei
+                const daysUntilStart = Math.ceil((tripStart - today) / (1000 * 60 * 60 * 24));
+
+                // Dacă startul călătoriei este la mai mult de 14 zile distanță, afișăm mesajul informativ
+                if (daysUntilStart > 14) {
+                    setIsTooFarInFuture(true);
+                    setLoading(false);
+                    return;
+                }
+
+                // Formatare YYYY-MM-DD
+                const formatDate = (d) => d.toISOString().split('T')[0];
+                const startDateStr = formatDate(tripStart < today ? today : tripStart);
+                const endDateStr = formatDate(tripEnd);
+
+                // 1. Preluare coordonate oraș
                 const geoRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(destination)}&limit=1`);
-                if (!geoRes.ok) return;
+                if (!geoRes.ok) throw new Error("Geocoding failed");
 
                 const geoData = await geoRes.json();
-                if (!geoData.features || geoData.features.length === 0) return;
+                if (!geoData.features || geoData.features.length === 0) throw new Error("Location not found");
 
                 const [lon, lat] = geoData.features[0].geometry.coordinates;
 
-                // 2. Calculăm numărul de zile ale călătoriei
-                let daysCount = 7;
-                if (startDate && endDate) {
-                    const sDate = new Date(startDate);
-                    const eDate = new Date(endDate);
-                    if (!isNaN(sDate) && !isNaN(eDate)) {
-                        const diffTime = Math.abs(eDate - sDate);
-                        daysCount = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-                    }
-                }
-
-                const forecastDays = Math.min(Math.max(daysCount, 1), 14);
-
-                // 3. Preluăm datele de la Open-Meteo
+                // 2. Apelăm Open-Meteo cu start_date și end_date specifice
                 const weatherRes = await fetch(
-                    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weathercode,temperature_2m_max,temperature_2m_min&forecast_days=${forecastDays}&timezone=auto`
+                    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weathercode,temperature_2m_max,temperature_2m_min&start_date=${startDateStr}&end_date=${endDateStr}&timezone=auto`
                 );
 
                 if (weatherRes.ok) {
                     const data = await weatherRes.json();
-                    setWeatherData(data.daily);
+                    if (data.daily && data.daily.time && data.daily.time.length > 0) {
+                        setWeatherData(data.daily);
+                    } else {
+                        setIsTooFarInFuture(true);
+                    }
+                } else {
+                    setIsTooFarInFuture(true);
                 }
             } catch (err) {
-                console.warn("Eroare la obținerea vremii:", err);
+                console.warn("Weather fetch notice:", err);
+                setIsTooFarInFuture(true);
             } finally {
                 setLoading(false);
             }
@@ -120,6 +156,38 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
         return (
             <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '15px 20px', borderRadius: '16px', color: '#cbd5e1', marginBottom: '25px' }}>
                 ⛅ {t.loading} {destination}...
+            </div>
+        );
+    }
+
+    // Afișare Mesaj + Recomandări când călătoria este prea departe în viitor
+    if (isTooFarInFuture) {
+        return (
+            <div style={{
+                background: 'rgba(15, 23, 42, 0.85)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '16px',
+                padding: '24px',
+                marginBottom: '30px',
+                boxSizing: 'border-box'
+            }}>
+                <h3 style={{ margin: '0 0 10px 0', fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.4rem', letterSpacing: '0.08em', color: '#f59e0b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {t.tooFarTitle}
+                </h3>
+                <p style={{ color: '#cbd5e1', fontSize: '0.92rem', margin: '0 0 18px 0', lineHeight: '1.5' }}>
+                    {t.tooFarMessage}
+                </p>
+
+                <div style={{ background: 'rgba(255, 255, 255, 0.04)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <strong style={{ color: '#00adb5', fontSize: '0.88rem', display: 'block', marginBottom: '10px' }}>
+                        {t.recommendationsTitle}
+                    </strong>
+                    <ul style={{ margin: 0, paddingLeft: '20px', color: '#94a3b8', fontSize: '0.85rem', lineHeight: '1.6' }}>
+                        {t.recommendationList.map((item, idx) => (
+                            <li key={idx} style={{ marginBottom: '4px' }}>{item}</li>
+                        ))}
+                    </ul>
+                </div>
             </div>
         );
     }
@@ -183,14 +251,6 @@ export default function WeatherWidget({ destination, startDate, endDate }) {
                                 gap: '4px',
                                 flexShrink: 0,
                                 transition: 'transform 0.2s, background 0.2s'
-                            }}
-                            onMouseEnter={(e) => {
-                                e.currentTarget.style.background = 'rgba(0, 173, 181, 0.15)';
-                                e.currentTarget.style.transform = 'translateY(-3px)';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
-                                e.currentTarget.style.transform = 'translateY(0)';
                             }}
                         >
                             <span style={{ fontSize: '0.78rem', color: '#00adb5', fontWeight: 'bold' }}>

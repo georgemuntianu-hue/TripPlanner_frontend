@@ -1,128 +1,134 @@
 // Cale salvare: client/src/api/trips.js
 
 /**
- * Încarcă toate călătoriile utilizatorului (pentru Dashboard)
+ * Preluăm dinamic IP-ul din browser și adăugăm OBLIGATORIU /api/trips
+ */
+const getBaseUrl = () => {
+    const host = window.location.hostname || 'localhost';
+    return `http://${host}:3001/api/trips`;
+};
+
+const API_BASE_URL = getBaseUrl();
+
+const getAuthHeaders = () => {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': token ? `Bearer ${token}` : ''
+    };
+};
+
+/**
+ * 1. Preluare toate călătoriile utilizatorului
  */
 export const getTrips = async () => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:3001/api/trips`, {
+    const response = await fetch(API_BASE_URL, {
         method: 'GET',
-        headers: {
-            'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders()
     });
 
+    const data = await response.json().catch(() => ([]));
+
     if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Nu s-au putut încărca călătoriile.');
+        throw new Error(data.message || data.error || 'Nu s-au putut încărca călătoriile.');
     }
 
-    return response.json();
+    return Array.isArray(data) ? data : [];
 };
 
 /**
- * Încarcă o singură călătorie după ID-ul său (pentru TripDetail)
+ * 2. Preluare o singură călătorie după ID
  */
-export const getTrip = async (id) => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:3001/api/trips/${id}`, {
+export const getTripById = async (id) => {
+    const response = await fetch(`${API_BASE_URL}/${id}`, {
         method: 'GET',
-        headers: {
-            'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders()
     });
 
+    const data = await response.json().catch(() => ({}));
+
     if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Nu s-a putut încărca călătoria.');
+        throw new Error(data.message || data.error || 'Nu s-a putut încărca călătoria.');
     }
 
-    return response.json();
+    return data;
+};
+
+// Alias-uri de compatibilitate
+export const getTrip = getTripById;
+export const getTripWithItinerary = getTripById;
+
+/**
+ * 3. Generare itinerariu
+ */
+export const generateItinerary = async (tripId, preferences = {}) => {
+    const response = await fetch(`${API_BASE_URL}/${tripId}/generate`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(preferences)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || data.error || 'Generarea itinerariului a eșuat.');
+    }
+
+    return data;
 };
 
 /**
- * Creează o călătorie nouă (pentru NewTrip)
+ * 4. Creare călătorie nouă
  */
 export const createTrip = async (tripData) => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:3001/api/trips`, {
+    const response = await fetch(API_BASE_URL, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify(tripData)
     });
 
+    const data = await response.json().catch(() => ({}));
+
     if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Crearea călătoriei a eșuat.');
+        throw new Error(data.message || data.error || 'Crearea călătoriei a eșuat.');
     }
 
-    return response.json();
+    return data;
 };
 
 /**
- * Actualizează activitățile unei zile specifice din itinerar (pentru EditDay)
+ * 5. Actualizare călătorie
  */
-export const updateTripDay = async (tripId, dayNumber, activities) => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:3001/api/trips/${tripId}/days/${dayNumber}`, {
+export const updateTrip = async (id, tripData) => {
+    const response = await fetch(`${API_BASE_URL}/${id}`, {
         method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ activities })
+        headers: getAuthHeaders(),
+        body: JSON.stringify(tripData)
     });
 
+    const data = await response.json().catch(() => ({}));
+
     if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Nu s-a putut salva modificarea zilei.');
+        throw new Error(data.message || data.error || 'Actualizarea călătoriei a eșuat.');
     }
 
-    return response.json();
+    return data;
 };
 
 /**
- * Șterge o călătorie completă din baza de date după ID
+ * 6. Ștergere călătorie
  */
 export const deleteTrip = async (id) => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:3001/api/trips/${id}`, {
+    const response = await fetch(`${API_BASE_URL}/${id}`, {
         method: 'DELETE',
-        headers: {
-            'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders()
     });
 
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Ștergerea călătoriei a eșuat.');
-    }
-
-    return response.json();
-};
-
-/**
- * Trimite cererea de generare itinerar prin AI către backend (pentru TripDetail)
- * 🌟 CORECTAT: Trimite și limba ('ro' / 'en') selectată în body ca să o preia corect backend-ul!
- */
-export const generateItinerary = async (id, lang = 'ro') => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:3001/api/trips/${id}/generate`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ lang })
-    });
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Generarea itinerariului a eșuat.');
+        throw new Error(data.message || data.error || 'Ștergerea călătoriei a eșuat.');
     }
 
-    return response.json();
+    return data;
 };

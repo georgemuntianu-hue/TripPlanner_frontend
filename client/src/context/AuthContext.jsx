@@ -7,41 +7,46 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    // Helper pentru decodarea în siguranță a JWT-ului
+    const decodeToken = (token) => {
+        try {
+            const base64Url = token.split('.')[1];
+            if (!base64Url) return null;
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const jsonPayload = decodeURIComponent(
+                atob(base64)
+                    .split('')
+                    .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+                    .join('')
+            );
+            return JSON.parse(jsonPayload);
+        } catch (e) {
+            console.error("Eroare decodare token:", e);
+            return null;
+        }
+    };
+
     const logout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('loginTime');
         setUser(null);
-        // Redirecționăm la login dacă e nevoie
         if (window.location.pathname !== '/login') {
             window.location.href = '/login';
         }
     };
 
     useEffect(() => {
-        // La pornirea aplicației, verificăm dacă avem deja un token valid în browser
         const token = localStorage.getItem('token');
         if (token) {
-            try {
-                // Decodăm sumar token-ul pentru a extrage datele utilizatorului
-                const base64Url = token.split('.')[1];
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = decodeURIComponent(
-                    atob(base64)
-                        .split('')
-                        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-                        .join('')
-                );
-                const decoded = JSON.parse(jsonPayload);
-
-                // Verificăm dacă token-ul e expirat (exp e în secunde)
+            const decoded = decodeToken(token);
+            if (decoded) {
                 if (decoded.exp && decoded.exp * 1000 < Date.now()) {
                     console.warn("Token expirat la inițializare.");
                     logout();
                 } else {
                     setUser(decoded);
                 }
-            } catch (e) {
-                console.error("Token-ul stocat este invalid:", e);
+            } else {
                 logout();
             }
         }
@@ -51,17 +56,25 @@ export const AuthProvider = ({ children }) => {
     const login = async (email, password) => {
         try {
             const data = await apiLogin(email, password);
-            if (data.token) {
+            if (data && data.token) {
+                // 1. Salvăm token-ul în localStorage-ul telefonului
                 localStorage.setItem('token', data.token);
+
+                // 2. Decodăm token-ul imediat pentru a avea aceeași structură în tot React-ul
+                const decoded = decodeToken(data.token);
+                setUser(decoded || data.user);
+
+                // 3. Oferim un mic răgaz browser-ului mobil să termine scrierea în localStorage
+                await new Promise(resolve => setTimeout(resolve, 50));
+            } else {
+                throw new Error("Nu s-a primit un token valid de la server.");
             }
-            setUser(data.user);
             return data;
         } catch (error) {
             throw error;
         }
     };
 
-    // 🌟 PASUL 4 DIN TASK: Helper-ul fetchWithAuth definit cu gestionare 401
     const fetchWithAuth = async (url, options = {}) => {
         const token = localStorage.getItem('token');
 
@@ -77,7 +90,6 @@ export const AuthProvider = ({ children }) => {
         try {
             const response = await fetch(url, { ...options, headers });
 
-            // Dacă serverul întoarce 401 (Unauthorized / Token Expirat), executăm logout()
             if (response.status === 401) {
                 console.warn("⚠️ Token invalid sau expirat (401). Delogare automată...");
                 logout();

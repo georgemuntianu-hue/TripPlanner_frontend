@@ -44,7 +44,6 @@ export default function TripDetail() {
                 data.status = 'generated';
             }
 
-            // Salvăm destinația în localStorage pentru ca harta și widgeturile să o aibă la refresh
             if (data?.destination) {
                 localStorage.setItem(`last_destination_${id}`, data.destination);
                 localStorage.setItem('last_active_destination', data.destination);
@@ -81,7 +80,6 @@ export default function TripDetail() {
         }
     };
 
-    // 🌟 REÎNCĂRCARE AUTOMATĂ
     useEffect(() => {
         if (id) {
             loadTripData();
@@ -176,7 +174,13 @@ export default function TripDetail() {
         setApiError(null);
 
         try {
-            await generateItinerary(id, lang);
+            // 🌟 Trimitem un obiect cu parametrul lang către backend
+            const resData = await generateItinerary(id, { lang });
+
+            if (resData && resData.warning) {
+                setApiError(`Avertisment: ${resData.error_details}`);
+            }
+
             localStorage.setItem(`trip_status_${id}`, 'generated');
             await loadTripData();
         } catch (err) {
@@ -216,7 +220,7 @@ export default function TripDetail() {
                 paddingTop: '140px',
                 paddingBottom: '120px',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
+                justify: 'flex-start',
                 position: 'relative',
                 minHeight: '100vh',
                 boxSizing: 'border-box'
@@ -284,14 +288,18 @@ export default function TripDetail() {
                 </div>
             </div>
 
-            {/* 🌤️ WIDGET METEO */}
+            {/* WIDGET METEO */}
             {trip && trip.destination && (
                 <div style={{ width: '90%', maxWidth: '1150px' }}>
-                    <WeatherWidget destination={trip.destination} />
+                    <WeatherWidget
+                        destination={trip.destination}
+                        startDate={startDateRaw}
+                        endDate={endDateRaw}
+                    />
                 </div>
             )}
 
-            {/* 📍 HARTA INTERACTIVĂ A CĂLĂTORIEI */}
+            {/* HARTA INTERACTIVĂ A CĂLĂTORIEI */}
             {trip && trip.destination && (
                 <div style={{ width: '90%', maxWidth: '1150px', marginBottom: '35px' }}>
                     <h3 style={{ margin: '0 0 12px 0', fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#fff' }}>

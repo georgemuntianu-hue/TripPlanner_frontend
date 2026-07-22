@@ -1,10 +1,11 @@
 ﻿import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { register as registerApi } from '../api/auth'; // Importăm direct din API!
 import { useLanguage } from '../context/LanguageContext';
 import { TEXTS } from '../constants/texts';
 
 export default function Register() {
+    const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -12,7 +13,6 @@ export default function Register() {
     const [loading, setLoading] = useState(false);
 
     const navigate = useNavigate();
-    const { register } = useAuth();
     const { lang } = useLanguage();
     const t = TEXTS[lang] || TEXTS.ro;
 
@@ -20,16 +20,33 @@ export default function Register() {
         e.preventDefault();
         setError('');
 
+        if (!name.trim()) {
+            return setError(lang === 'ro' ? 'Numele este obligatoriu.' : 'Name is required.');
+        }
+
         if (password !== confirmPassword) {
             return setError(lang === 'ro' ? 'Parolele nu coincid.' : 'Passwords do not match.');
         }
 
         setLoading(true);
         try {
-            await register(email, password);
+            // Apelăm direct funcția din API
+            const response = await registerApi({
+                name: name.trim(),
+                email: email.trim(),
+                password
+            });
+
+            // Dacă serverul a întors token, îl salvăm ca să fie logat automat
+            if (response && response.token) {
+                localStorage.setItem('token', response.token);
+            }
+
+            // Redirecționăm la dashboard sau login
             navigate('/dashboard');
         } catch (err) {
-            setError(err.message || 'Eroare la crearea contului.');
+            console.error("Eroare la register:", err);
+            setError(err.message || (lang === 'ro' ? 'Eroare la crearea contului.' : 'Error creating account.'));
         } finally {
             setLoading(false);
         }
@@ -49,7 +66,12 @@ export default function Register() {
             <h1 className="page-title-compact">{lang === 'ro' ? "ÎNREGISTRARE" : "REGISTER"}</h1>
 
             <form onSubmit={handleSubmit} className="search-horizontal-bar" style={{ flexDirection: 'column', padding: '30px', gap: '20px', maxWidth: '400px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
-                {error && <p style={{ color: '#e53e3e', textAlign: 'center' }}>{error}</p>}
+                {error && <p style={{ color: '#e53e3e', textAlign: 'center', margin: 0, fontWeight: 'bold' }}>{error}</p>}
+
+                <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
+                    <label>{lang === 'ro' ? "NUME COMPLET" : "FULL NAME"}</label>
+                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} required placeholder={lang === 'ro' ? "Ex: Ion Popescu" : "e.g. John Doe"} />
+                </div>
 
                 <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
                     <label>EMAIL</label>
@@ -66,7 +88,7 @@ export default function Register() {
                     <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
                 </div>
 
-                <button type="submit" className="search-submit-btn">
+                <button type="submit" className="search-submit-btn" disabled={loading}>
                     {loading ? "..." : (lang === 'ro' ? "CREEAZĂ CONT" : "CREATE ACCOUNT")}
                 </button>
 
@@ -75,7 +97,7 @@ export default function Register() {
                 </p>
             </form>
 
-            {/* 🌟 Bara Socială - Aliniată absolut pe marginea dreaptă a canvas-ului de Register */}
+            {/* Bara Socială */}
             <div
                 style={{
                     position: 'absolute',
@@ -95,9 +117,9 @@ export default function Register() {
                     boxSizing: 'border-box'
                 }}
             >
-                <a href="https://facebook.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: '#none', fontSize: '1.4rem' }}>𝕗</a>
-                <a href="https://instagram.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: '#none', fontSize: '1.4rem' }}>📷</a>
-                <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: '#none', fontSize: '1.4rem' }}>🐦</a>
+                <a href="https://facebook.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>𝕗</a>
+                <a href="https://instagram.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>📷</a>
+                <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>🐦</a>
             </div>
         </div>
     );

@@ -1,4 +1,3 @@
-// Cale salvare: client/src/pages/NewTrip.jsx
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createTrip } from '../api/trips';
@@ -56,13 +55,13 @@ export default function NewTrip() {
             submitBtn: "✨ Planifică Călătoria",
             submittingBtn: "Se creează...",
             likesTitle: "Ce îți place să experimentezi? (Selecție multiplă)",
-            avoidsTitle: "What do you want to avoid during the trip?",
+            avoidsTitle: "Ce vrei să eviți în timpul călătoriei?",
             styleTitle: "Stil de călătorie",
             errors: {
                 destRequired: "Destinația este obligatorie!",
                 datesRequired: "Ambele date (plecare și întoarcere) sunt obligatorii!",
                 invalidDates: "Data de întoarcere nu poate fi înainte de data de plecare!",
-                maxDays: "Călătoria nu poate depășești maxim 14 zile!"
+                maxDays: "Călătoria nu poate depăși 14 zile!"
             }
         },
         en: {
@@ -88,7 +87,7 @@ export default function NewTrip() {
                 destRequired: "Destination is required!",
                 datesRequired: "Both dates (departure and return) are required!",
                 invalidDates: "Return date cannot be before departure date!",
-                maxDays: "The trip cannot exceed a maximum of 14 days!"
+                maxDays: "The trip cannot exceed 14 days!"
             }
         }
     }[lang] || { ro: {} };
@@ -128,11 +127,17 @@ export default function NewTrip() {
         setValidationError('');
         setLoading(true);
 
+        // 🌟 FORMATĂM DATELE EXACT AȘA CUM SUNT AȘTEPTATE ÎN BACKEND
         const payload = {
-            destination: tripData.destination,
+            destination: tripData.destination.trim(),
             start_date: tripData.start_date,
             end_date: tripData.end_date,
             budget: Number(tripData.budget) || 0,
+            preferences: {
+                likes: prefs.likes,
+                avoids: prefs.avoids,
+                style: prefs.style
+            },
             prefs: {
                 likes: prefs.likes,
                 avoids: prefs.avoids,
@@ -141,32 +146,20 @@ export default function NewTrip() {
         };
 
         try {
-            console.log("Trimitere date spre backend...", payload);
             const resData = await createTrip(payload);
-            console.log("Răspuns primit în pagină:", resData);
-
-            // Verificăm dacă răspunsul conține o eroare de la backend
-            if (resData && (resData.error || resData.message) && !resData.id) {
-                const errMsg = resData.error || resData.message;
-                setValidationError(`Backend error: ${errMsg}`);
-                alert(`🚨 SERVER REJECTED: ${errMsg}`);
-                setLoading(false);
-                return;
-            }
 
             const finalId = resData?.id || resData?.insertId;
 
             if (finalId) {
                 navigate(`/trips/${finalId}`);
             } else {
-                const noIdMsg = 'Serverul a răspuns dar structura ID-ului este necunoscută.';
+                const noIdMsg = 'Călătoria a fost salvată, dar redirecționarea a eșuat. Mergi la Dashboard.';
                 setValidationError(noIdMsg);
-                alert(`⚠️ DETECTED BUG: ${noIdMsg}`);
+                setTimeout(() => navigate('/dashboard'), 1500);
             }
         } catch (err) {
-            console.error("Eroare prinsă la trimiterea formularului:", err);
-            setValidationError(`Fatal error: ${err.message}`);
-            alert(`🚨 FATAL CRASH: ${err.message}`);
+            console.error("Eroare la crearea călătoriei:", err);
+            setValidationError(err.message || 'Eroare la crearea călătoriei.');
         } finally {
             setLoading(false);
         }
@@ -311,8 +304,6 @@ export default function NewTrip() {
                 <a href="https://instagram.com" target="_blank" rel="noreferrer">📷</a>
                 <a href="https://twitter.com" target="_blank" rel="noreferrer">🐦</a>
             </div>
-
-           
         </div>
     );
 }

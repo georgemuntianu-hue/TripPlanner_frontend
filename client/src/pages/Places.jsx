@@ -15,7 +15,6 @@ export default function Places() {
     const [error, setError] = useState(null);
     const [placeImages, setPlaceImages] = useState({});
 
-    // State pentru formularul de adăugare loc nou
     const [name, setName] = useState('');
     const [notes, setNotes] = useState('');
     const [isSaving, setIsSaving] = useState(false);
@@ -33,7 +32,7 @@ export default function Places() {
             savingBtn: "Se salvează...",
             sectionTitle: "🗺️ Toate Locurile",
             emptyTitle: "Nu ai adăugat încă nicio locație favorită!",
-            emptySubtitle: "Folosește formularul de mai sus pentru a salva locurile de vizitat sau accesează itinerariile din Dashboard pentru a le asocia pe zile!",
+            emptySubtitle: "Folosește formularul de mai sus pentru a salva locurile de vizitat!",
             noDesc: "Fără descriere adăugată.",
             associatedDay: "Ziua",
             viewTrip: "Vezi Trip →",
@@ -55,7 +54,7 @@ export default function Places() {
             savingBtn: "Saving...",
             sectionTitle: "🗺️ All Places",
             emptyTitle: "You haven't saved any locations yet!",
-            emptySubtitle: "Use the form above to save places to visit or access itineraries from the Dashboard to link them to specific days!",
+            emptySubtitle: "Use the form above to save places to visit!",
             noDesc: "No description added.",
             associatedDay: "Day",
             viewTrip: "View Trip →",
@@ -67,53 +66,52 @@ export default function Places() {
         }
     }[lang] || { ro: {} };
 
-    // 🌟 CĂUTARE AVANSATĂ PE WIKIPEDIA DUPĂ OBIECTIVUL SPECIFIC
-    const fetchSpecificPlaceImage = async (placeName, placeId) => {
+    // 🔍 Căutare inteligentă imagine pe Wikipedia
+    const fetchExactWikipediaImage = async (placeName, placeId) => {
         if (!placeName) return;
-        const query = placeName.trim();
+        const cleanQuery = placeName.trim();
 
-        try {
-            // Pasul 1: Căutăm titlul paginii pe Wikipedia Romana si Engleza folosind API-ul de Search
-            const searchUrl = `https://ro.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
-            const searchRes = await fetch(searchUrl);
-            const searchData = await searchRes.json();
+        // Încercăm pe Wikipedia limba română (ro) și engleză (en)
+        const languages = ['ro', 'en'];
 
-            let pageTitle = query;
-            if (searchData.query && searchData.query.search && searchData.query.search.length > 0) {
-                // Luăm primul rezultat cel mai relevant de pe Wikipedia
-                pageTitle = searchData.query.search[0].title;
-            }
+        for (const wikiLang of languages) {
+            try {
+                // Pasul 1: Căutăm titlul exact al articolului
+                const searchUrl = `https://${wikiLang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&format=json&origin=*`;
+                const searchRes = await fetch(searchUrl);
 
-            // Pasul 2: Preluăm imaginea oficială a obiectivului pe baza titlului găsit
-            const wikiSummaryUrl = `https://ro.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`;
-            let summaryRes = await fetch(wikiSummaryUrl);
+                if (!searchRes.ok) continue;
 
-            // Dacă nu e pe ro.wikipedia, încercăm pe en.wikipedia
-            if (!summaryRes.ok) {
-                const enSummaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
-                summaryRes = await fetch(enSummaryUrl);
-            }
+                const searchData = await searchRes.json();
+                const firstResult = searchData?.query?.search?.[0];
 
-            if (summaryRes.ok) {
-                const data = await summaryRes.json();
-                if (data.originalimage && data.originalimage.source) {
-                    setPlaceImages(prev => ({ ...prev, [placeId]: data.originalimage.source }));
-                    return;
-                } else if (data.thumbnail && data.thumbnail.source) {
-                    setPlaceImages(prev => ({ ...prev, [placeId]: data.thumbnail.source }));
-                    return;
+                if (firstResult && firstResult.title) {
+                    const pageTitle = firstResult.title;
+
+                    // Pasul 2: Preluăm rezumatul articolului și imaginea sa principală
+                    const summaryUrl = `https://${wikiLang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`;
+                    const summaryRes = await fetch(summaryUrl);
+
+                    if (summaryRes.ok) {
+                        const summaryData = await summaryRes.json();
+                        const imageUrl = summaryData.originalimage?.source || summaryData.thumbnail?.source;
+
+                        if (imageUrl) {
+                            setPlaceImages(prev => ({ ...prev, [placeId]: imageUrl }));
+                            return; // Am găsit poza exactă!
+                        }
+                    }
                 }
+            } catch (err) {
+                console.warn(`Căutarea Wikipedia (${wikiLang}) a eșuat pentru ${cleanQuery}:`, err);
             }
-        } catch (e) {
-            console.warn("Căutarea Wikipedia pentru obiectiv a eșuat:", e);
         }
 
-        // Fallback dinamic exact cu numele obiectivului dacă Wikipedia nu are poză
-        const fallbackUrl = `https://loremflickr.com/600/400/${encodeURIComponent(query)}/all`;
+        // Daca tot nu exista pe Wikipedia, aplicăm o imagine dinamica de la Unsplash după numele locației
+        const fallbackUrl = `https://source.unsplash.com/800x600/?${encodeURIComponent(cleanQuery)}`;
         setPlaceImages(prev => ({ ...prev, [placeId]: fallbackUrl }));
     };
 
-    // Load la montarea componentei
     useEffect(() => {
         const loadPlaces = async () => {
             try {
@@ -123,10 +121,11 @@ export default function Places() {
                 const validPlaces = Array.isArray(data) ? data : [];
                 setPlaces(validPlaces);
 
-                // Căutăm poza specifică a fiecărui obiectiv în parte
+                // Căutăm pozele exacte pe Wikipedia pentru fiecare loc
                 validPlaces.forEach(p => {
-                    if (p.name) {
-                        fetchSpecificPlaceImage(p.name, p.id);
+                    const pId = p.id || p._id;
+                    if (p.name && pId) {
+                        fetchExactWikipediaImage(p.name, pId);
                     }
                 });
             } catch (err) {
@@ -140,7 +139,6 @@ export default function Places() {
         loadPlaces();
     }, [lang]);
 
-    // Adăugare loc nou
     const handleAddPlace = async (e) => {
         e.preventDefault();
         if (!name.trim()) return;
@@ -150,6 +148,7 @@ export default function Places() {
             const newPlaceData = {
                 name: name.trim(),
                 notes: notes.trim(),
+                description: notes.trim(),
                 tripId: null,
                 dayNumber: null
             };
@@ -157,8 +156,9 @@ export default function Places() {
             const savedPlace = await createPlace(newPlaceData);
             setPlaces(prevPlaces => [savedPlace, ...prevPlaces]);
 
-            if (savedPlace && savedPlace.id) {
-                fetchSpecificPlaceImage(savedPlace.name, savedPlace.id);
+            const newId = savedPlace?.id || savedPlace?._id;
+            if (newId) {
+                fetchExactWikipediaImage(savedPlace.name, newId);
             }
 
             setName('');
@@ -171,14 +171,13 @@ export default function Places() {
         }
     };
 
-    // Ștergere
     const handleDeletePlace = async (placeId) => {
         const confirmDelete = window.confirm(localLabels.confirmDelete);
         if (!confirmDelete) return;
 
         try {
             await deletePlace(placeId);
-            setPlaces(prevPlaces => prevPlaces.filter(p => p.id !== placeId));
+            setPlaces(prevPlaces => prevPlaces.filter(p => (p.id || p._id) !== placeId));
         } catch (err) {
             console.error(err);
             alert(localLabels.errorDelete);
@@ -195,7 +194,7 @@ export default function Places() {
                 paddingTop: '140px',
                 paddingBottom: '120px',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
+                justify: 'flex-start',
                 position: 'relative',
                 minHeight: '100vh',
                 boxSizing: 'border-box'
@@ -242,7 +241,7 @@ export default function Places() {
             </form>
 
             {/* Listarea Locațiilor Salvate */}
-            <div style={{ padding: '0 50px', width: '100%', boxSizing: 'border-box', marginBottom: '20px' }}>
+            <div style={{ padding: '0 20px', width: '100%', maxWidth: '1050px', boxSizing: 'border-box', marginBottom: '20px' }}>
                 <h2 style={{ fontSize: '1.4rem', fontFamily: "'Bebas Neue', sans-serif", letterSpacing: '0.08em', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px', color: '#fff', textTransform: 'uppercase' }}>
                     {localLabels.sectionTitle}
                 </h2>
@@ -270,19 +269,21 @@ export default function Places() {
                 </div>
             ) : (
                 <div style={{
-                    padding: '0 50px',
+                    padding: '0 20px',
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
                     gap: '25px',
                     width: '100%',
+                    maxWidth: '1050px',
                     boxSizing: 'border-box'
                 }}>
                     {places.map((place) => {
-                        const imgUrl = placeImages[place.id] || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop";
+                        const placeId = place.id || place._id;
+                        const imgUrl = placeImages[placeId] || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=800&auto=format&fit=crop";
 
                         return (
                             <div
-                                key={place.id}
+                                key={placeId}
                                 style={{
                                     background: '#ffffff',
                                     borderRadius: '20px',
@@ -294,18 +295,18 @@ export default function Places() {
                                     position: 'relative'
                                 }}
                             >
-                                {/* Imagini dinamic asociate obiectivului */}
                                 <div style={{ width: '100%', height: '180px', backgroundColor: '#1e293b', overflow: 'hidden', position: 'relative' }}>
                                     <img
                                         src={imgUrl}
                                         alt={place.name}
                                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                         onError={(e) => {
+                                            e.target.onerror = null;
                                             e.target.src = "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=800&auto=format&fit=crop";
                                         }}
                                     />
                                     <button
-                                        onClick={() => handleDeletePlace(place.id)}
+                                        onClick={() => handleDeletePlace(placeId)}
                                         style={{
                                             position: 'absolute',
                                             top: '12px',
@@ -330,7 +331,6 @@ export default function Places() {
                                     </button>
                                 </div>
 
-                                {/* Conținut text */}
                                 <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, justifyContent: 'space-between' }}>
                                     <div>
                                         <h3 style={{ margin: '0 0 6px 0', fontSize: '1.2rem', color: '#0f172a', fontWeight: '800' }}>
@@ -395,7 +395,6 @@ export default function Places() {
                 <a href="https://instagram.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>📷</a>
                 <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'none', fontSize: '1.4rem' }}>🐦</a>
             </div>
-
         </div>
     );
 }

@@ -1,58 +1,100 @@
 // Cale salvare: client/src/api/places.js
 
-const BASE_URL = 'http://localhost:3001/api/places';
+const getBaseUrl = () => {
+    const host = window.location.hostname || 'localhost';
+    return `http://${host}:3001/api/places`;
+};
 
-// 1. Încarcă toate locurile salvate global
-export const getPlaces = async () => {
+const API_BASE_URL = getBaseUrl();
+
+const getAuthHeaders = () => {
     const token = localStorage.getItem('token');
-    const response = await fetch(BASE_URL, {
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': token ? `Bearer ${token}` : ''
+    };
+};
+
+/**
+ * 1. Preluare toate locurile salvate
+ */
+export const getPlaces = async (tripId = null) => {
+    const url = tripId ? `${API_BASE_URL}?trip_id=${tripId}` : API_BASE_URL;
+
+    const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders()
     });
 
-    if (!response.ok) {
-        throw new Error("Nu s-au putut prelua locațiile salvate.");
+    const textData = await response.text();
+    let data;
+
+    try {
+        data = JSON.parse(textData);
+    } catch (e) {
+        console.error("Serverul nu a trimis JSON valid la getPlaces:", textData);
+        return [];
     }
-    return response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || data?.error || 'Nu s-au putut încărca locurile.');
+    }
+
+    return Array.isArray(data) ? data : [];
 };
 
-// 2. Creează un loc nou
-export const createPlace = async (placeData) => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(BASE_URL, {
+/**
+ * 2. Salvare loc nou
+ */
+export const addPlace = async (placeData) => {
+    const response = await fetch(API_BASE_URL, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-            name: placeData.name,
-            description: placeData.notes || placeData.description || '', // acceptă name și note/description
-            trip_id: placeData.tripId || null,
-            day_number: placeData.dayNumber || null
-        })
+        headers: getAuthHeaders(),
+        body: JSON.stringify(placeData)
     });
 
-    if (!response.ok) {
-        throw new Error("Nu s-a putut salva locația.");
+    const textData = await response.text();
+    let data;
+
+    try {
+        data = JSON.parse(textData);
+    } catch (e) {
+        throw new Error("Răspuns invalid de la server la adăugarea locului.");
     }
-    return response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || data?.error || 'Nu s-a putut salva locul.');
+    }
+
+    return data;
 };
 
-// 3. Șterge o locație existentă
-export const deletePlace = async (placeId) => {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`${BASE_URL}/${placeId}`, {
+/**
+ * 3. Ștergere loc
+ */
+export const deletePlace = async (id) => {
+    const response = await fetch(`${API_BASE_URL}/${id}`, {
         method: 'DELETE',
-        headers: {
-            'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders()
     });
 
-    if (!response.ok) {
-        throw new Error("Nu s-a putut șterge locația.");
+    const textData = await response.text();
+    let data;
+
+    try {
+        data = JSON.parse(textData);
+    } catch (e) {
+        data = {};
     }
-    return response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || data?.error || 'Nu s-a putut șterge locul.');
+    }
+
+    return data;
 };
+
+// 🌟 ALIAS-URI DE COMPATIBILITATE PENTRU PLACES.JSX
+export const createPlace = addPlace;
+export const savePlace = addPlace;
+export const getSavedPlaces = getPlaces;

@@ -1,7 +1,20 @@
 // Cale salvare: client/src/api/auth.js
 
 /**
- * Helper general pentru apeluri HTTP autentificate (Pasul 4 din Task).
+ * 🌟 Preia dinamic URL-ul de backend (port 3001) în funcție de IP-ul din browser (PC/Mobil)
+ */
+const getApiBaseUrl = () => {
+    if (import.meta.env.VITE_API_URL) {
+        return import.meta.env.VITE_API_URL;
+    }
+    const host = window.location.hostname;
+    return `http://${host}:3001`;
+};
+
+const API_AUTH_BASE = `${getApiBaseUrl()}/api/auth`;
+
+/**
+ * Helper general pentru apeluri HTTP autentificate.
  * Verifică automat dacă răspunsul este 401 (Unauthorized) și deloghează utilizatorul.
  */
 export const fetchWithAuth = async (url, options = {}) => {
@@ -19,13 +32,11 @@ export const fetchWithAuth = async (url, options = {}) => {
     try {
         const response = await fetch(url, { ...options, headers });
 
-        // 🌟 PASUL 4: Dacă token-ul a expirat sau este invalid (401), facem delogarea automată
         if (response.status === 401) {
             console.warn("⚠️ Sesiune expirată sau token invalid (401). Delogare automată...");
             localStorage.removeItem('token');
             localStorage.removeItem('loginTime');
 
-            // Redirecționăm utilizatorul către pagina de login
             if (window.location.pathname !== '/login') {
                 window.location.href = '/login';
             }
@@ -53,7 +64,8 @@ export const login = async (credentialsOrEmail, password) => {
         passwordValue = password || "";
     }
 
-    const response = await fetch('/api/auth/login', {
+    // 🌟 Folosim adresa completă spre backend (ex: http://192.168.57.133:3001/api/auth/login)
+    const response = await fetch(`${API_AUTH_BASE}/login`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -66,12 +78,12 @@ export const login = async (credentialsOrEmail, password) => {
 
     if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        // În caz că backend-ul a dat 500 generic sau altă eroare de validare
         throw new Error(errorData.error || errorData.message || 'Email sau parolă incorectă.');
     }
 
     const data = await response.json();
 
+    // Salvează token-ul în localStorage-ul browserului de pe telefon
     if (data.token) {
         localStorage.setItem('token', data.token);
     }
@@ -91,7 +103,7 @@ export const register = async (userData) => {
         password: userData.password
     };
 
-    const response = await fetch('/api/auth/register', {
+    const response = await fetch(`${API_AUTH_BASE}/register`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
