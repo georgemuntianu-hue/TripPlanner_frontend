@@ -10,6 +10,9 @@ import NewTrip from './pages/NewTrip';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
 import Chatbot from './components/Chatbot'; // 🌟 1. AM IMPORTAT CHATBOT-UL AICI!
+import Help from './pages/Help';
+
+// În interiorul <Routes>:
 
 export default function App() {
     return (
@@ -62,39 +65,11 @@ export default function App() {
 
                         {/* Redirecționare implicită */}
                         <Route path="*" element={<Login />} />
+                        <Route path="/help" element={<Help />} />
                     </Routes>
                 </div>
 
-                {/* Footer unic */}
-                <footer
-                    className="app-footer"
-                    style={{
-                        position: 'absolute',
-                        bottom: 0,
-                        left: 0,
-                        width: '100%',
-                        height: '60px',
-                        boxSizing: 'border-box'
-                    }}
-                >
-                    <div className="footer-content">
-                        <span className="footer-text">
-                            © 2026 TripPlanner AI. Toate drepturile rezervate.
-                        </span>
-                        <div className="footer-support">
-                            <span>Ai nevoie de ajutor?</span>
-                            <a
-                                href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@tripplanner.ro&su=Ajutor%20TripPlanner"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="footer-link"
-                                style={{ marginLeft: '10px' }}
-                            >
-                                ✉️ Trimite e-mail via Gmail
-                            </a>
-                        </div>
-                    </div>
-                </footer>
+               
             </div>
         </Router>
     );

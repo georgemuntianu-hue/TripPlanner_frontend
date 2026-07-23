@@ -127,7 +127,6 @@ export default function NewTrip() {
         setValidationError('');
         setLoading(true);
 
-        // 🌟 FORMATĂM DATELE EXACT AȘA CUM SUNT AȘTEPTATE ÎN BACKEND
         const payload = {
             destination: tripData.destination.trim(),
             start_date: tripData.start_date,
@@ -147,7 +146,6 @@ export default function NewTrip() {
 
         try {
             const resData = await createTrip(payload);
-
             const finalId = resData?.id || resData?.insertId;
 
             if (finalId) {
@@ -168,130 +166,235 @@ export default function NewTrip() {
     const getStepClass = (stepNumber) => {
         if (step === stepNumber) return { background: '#00adb5', color: '#fff', border: '2px solid #00adb5' };
         if (step > stepNumber) return { background: '#4caf50', color: '#fff', border: '2px solid #4caf50' };
-        return { background: 'rgba(255,255,255,0.08)', color: '#888', border: '2px solid rgba(255,255,255,0.2)' };
+        return { background: 'rgba(255,255,255,0.15)', color: '#cbd5e1', border: '2px solid rgba(255,255,255,0.3)' };
     };
 
     return (
-        <div className="app-canvas" style={{ paddingTop: '140px', paddingBottom: '120px', alignItems: 'center', justifyContent: 'flex-start', position: 'relative', minHeight: '100vh', boxSizing: 'border-box' }}>
-            <div style={{ textAlign: 'center', marginBottom: '10px', padding: '0 20px', position: 'relative', width: '100%' }}>
-                <h1 className="main-travel-title" style={{ fontSize: '4.5rem', marginBottom: '10px' }}>
-                    {lang === 'ro' ? "Planificare" : "Planning"}
+        <div className="app-canvas" style={{ paddingTop: '100px', paddingBottom: '120px', alignItems: 'center', justifyContent: 'flex-start', position: 'relative', minHeight: '100vh', boxSizing: 'border-box' }}>
+
+            <style>{`
+                @media (max-width: 768px) {
+                    .side-social-bar {
+                        display: none !important;
+                    }
+                    .main-travel-title-newtrip {
+                        font-size: 2.5rem !important;
+                    }
+                    .form-grid-2col {
+                        grid-template-columns: 1fr !important;
+                    }
+                }
+            `}</style>
+
+            {/* 🌟 TITLU CU CONTRAST MAXIM */}
+            <div style={{ textAlign: 'center', marginBottom: '20px', padding: '0 20px', position: 'relative', width: '100%' }}>
+                <h1 className="main-travel-title main-travel-title-newtrip" style={{
+                    fontSize: '3.8rem',
+                    marginBottom: '12px',
+                    color: '#ffffff',
+                    fontWeight: '900',
+                    letterSpacing: '2px',
+                    textShadow: '0 4px 12px rgba(0, 0, 0, 0.85)'
+                }}>
+                    {lang === 'ro' ? "PLANIFICARE" : "PLANNING"}
                 </h1>
-                <button type="button" onClick={() => navigate('/dashboard')} style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', padding: '8px 20px', borderRadius: '30px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.85rem', transition: 'all 0.2s' }}>
+
+                <button
+                    type="button"
+                    onClick={() => navigate('/dashboard')}
+                    style={{
+                        background: 'rgba(15, 23, 42, 0.65)',
+                        backdropFilter: 'blur(6px)',
+                        border: '1px solid rgba(255,255,255,0.3)',
+                        color: '#fff',
+                        padding: '8px 22px',
+                        borderRadius: '30px',
+                        cursor: 'pointer',
+                        fontWeight: 'bold',
+                        fontSize: '0.85rem',
+                        boxShadow: '0 4px 10px rgba(0,0,0,0.3)'
+                    }}
+                >
                     {t.BUTTONS?.BACK_DASHBOARD || "⬅️ Dashboard"}
                 </button>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '15px', marginBottom: '30px', width: '100%', maxWidth: '500px' }}>
+            {/* 🌟 BARA PĂȘILOR CU FONT LIZIBIL */}
+            <div style={{
+                display: 'flex',
+                justify: 'center',
+                alignItems: 'center',
+                gap: '15px',
+                marginBottom: '25px',
+                width: '90%',
+                maxWidth: '500px',
+                background: 'rgba(15, 23, 42, 0.55)',
+                padding: '10px 20px',
+                borderRadius: '30px',
+                backdropFilter: 'blur(6px)',
+                border: '1px solid rgba(255,255,255,0.1)'
+            }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ ...getStepClass(1), width: '30px', height: '30px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '0.9rem' }}>
                         {step > 1 ? '✓' : '1'}
                     </div>
-                    <span style={{ fontWeight: step === 1 ? 'bold' : 'normal', color: step === 1 ? '#00adb5' : '#888', fontSize: '0.9rem' }}>
+                    <span style={{ fontWeight: '700', color: step === 1 ? '#00adb5' : '#e2e8f0', fontSize: '0.9rem', textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
                         {localLabels.step1}
                     </span>
                 </div>
-                <div style={{ width: '50px', height: '2px', background: step > 1 ? '#4caf50' : 'rgba(255,255,255,0.2)' }} />
+
+                <div style={{ width: '40px', height: '2px', background: step > 1 ? '#4caf50' : 'rgba(255,255,255,0.3)' }} />
+
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ ...getStepClass(2), width: '30px', height: '30px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '0.9rem' }}>
                         2
                     </div>
-                    <span style={{ fontWeight: step === 2 ? 'bold' : 'normal', color: step === 2 ? '#00adb5' : '#888', fontSize: '0.9rem' }}>
+                    <span style={{ fontWeight: '700', color: step === 2 ? '#00adb5' : '#e2e8f0', fontSize: '0.9rem', textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
                         {localLabels.step2}
                     </span>
                 </div>
             </div>
 
             {validationError && (
-                <div style={{ padding: '12px', background: 'rgba(255, 138, 128, 0.15)', border: '1px solid #ff8a80', borderRadius: '12px', color: '#ff8a80', marginBottom: '20px', fontSize: '0.9rem', width: '90%', maxWidth: '600px', textAlign: 'center' }}>
+                <div style={{ padding: '12px', background: 'rgba(239, 68, 68, 0.25)', border: '1px solid #ef4444', borderRadius: '12px', color: '#fca5a5', marginBottom: '20px', fontSize: '0.9rem', width: '90%', maxWidth: '600px', textAlign: 'center', fontWeight: 'bold' }}>
                     ⚠️ {validationError}
                 </div>
             )}
 
             <form onSubmit={handleSubmit} style={{ width: '90%', maxWidth: '600px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 {step === 1 && (
-                    <div className="form-card" style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', boxSizing: 'border-box' }}>
+                    <div className="form-card" style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', boxSizing: 'border-box', background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '20px', padding: '24px' }}>
+
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <label style={{ fontWeight: '600', color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.destinationLabel}</label>
-                            <input type="text" value={tripData.destination} onChange={(e) => setTripData({ ...tripData, destination: e.target.value })} placeholder={localLabels.destinationPlaceholder} style={{ width: '100%', boxSizing: 'border-box' }} />
+                            <label style={{ fontWeight: '700', color: '#cbd5e1', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                {localLabels.destinationLabel}
+                            </label>
+                            <input
+                                type="text"
+                                value={tripData.destination}
+                                onChange={(e) => setTripData({ ...tripData, destination: e.target.value })}
+                                placeholder={localLabels.destinationPlaceholder}
+                                style={{ width: '100%', boxSizing: 'border-box', padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff' }}
+                            />
+
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
                                 {popularDestinations.map((dest) => (
-                                    <button key={dest} type="button" onClick={() => setTripData({ ...tripData, destination: dest })} style={{ padding: '6px 14px', borderRadius: '20px', border: '1px solid #00adb5', background: tripData.destination === dest ? '#00adb5' : 'transparent', color: '#fff', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}>
+                                    <button
+                                        key={dest}
+                                        type="button"
+                                        onClick={() => setTripData({ ...tripData, destination: dest })}
+                                        style={{
+                                            padding: '6px 14px',
+                                            borderRadius: '20px',
+                                            border: '1px solid #00adb5',
+                                            background: tripData.destination === dest ? '#00adb5' : 'rgba(255,255,255,0.05)',
+                                            color: '#fff',
+                                            cursor: 'pointer',
+                                            fontSize: '0.8rem',
+                                            fontWeight: '600'
+                                        }}
+                                    >
                                         {dest}
                                     </button>
                                 ))}
                             </div>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                        <div className="form-grid-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                <label style={{ fontWeight: '600', color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.startDateLabel}</label>
-                                <input type="date" value={tripData.start_date} onChange={(e) => setTripData({ ...tripData, start_date: e.target.value })} style={{ width: '100%', boxSizing: 'border-box' }} />
+                                <label style={{ fontWeight: '700', color: '#cbd5e1', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    {localLabels.startDateLabel}
+                                </label>
+                                <input
+                                    type="date"
+                                    value={tripData.start_date}
+                                    onChange={(e) => setTripData({ ...tripData, start_date: e.target.value })}
+                                    style={{ width: '100%', boxSizing: 'border-box', padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff' }}
+                                />
                             </div>
+
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                <label style={{ fontWeight: '600', color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.endDateLabel}</label>
-                                <input type="date" value={tripData.end_date} onChange={(e) => setTripData({ ...tripData, end_date: e.target.value })} style={{ width: '100%', boxSizing: 'border-box' }} />
+                                <label style={{ fontWeight: '700', color: '#cbd5e1', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    {localLabels.endDateLabel}
+                                </label>
+                                <input
+                                    type="date"
+                                    value={tripData.end_date}
+                                    onChange={(e) => setTripData({ ...tripData, end_date: e.target.value })}
+                                    style={{ width: '100%', boxSizing: 'border-box', padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff' }}
+                                />
                             </div>
                         </div>
 
                         {daysCount > 0 && (
-                            <div style={{ fontSize: '0.9rem', color: daysCount > 14 ? '#ff8a80' : '#14b8a6', fontWeight: 'bold', background: 'rgba(255,255,255,0.03)', padding: '10px 15px', borderRadius: '8px' }}>
+                            <div style={{ fontSize: '0.9rem', color: daysCount > 14 ? '#ff8a80' : '#2dd4bf', fontWeight: 'bold', background: 'rgba(255,255,255,0.06)', padding: '10px 15px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)' }}>
                                 📅 {localLabels.duration} {daysCount} {daysCount === 1 ? 'zi' : 'zile'} {daysCount > 14 && <span style={{ color: '#ff8a80', display: 'block', marginTop: '4px', fontSize: '0.8rem' }}>{localLabels.maxDaysAlert}</span>}
                             </div>
                         )}
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <label style={{ fontWeight: '600', color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localLabels.budgetLabel}</label>
-                            <input type="number" value={tripData.budget} onChange={(e) => setTripData({ ...tripData, budget: e.target.value })} placeholder={localLabels.budgetPlaceholder} style={{ width: '100%', boxSizing: 'border-box' }} />
+                            <label style={{ fontWeight: '700', color: '#cbd5e1', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                {localLabels.budgetLabel}
+                            </label>
+                            <input
+                                type="number"
+                                value={tripData.budget}
+                                onChange={(e) => setTripData({ ...tripData, budget: e.target.value })}
+                                placeholder={localLabels.budgetPlaceholder}
+                                style={{ width: '100%', boxSizing: 'border-box', padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff' }}
+                            />
                         </div>
 
-                        <button type="button" onClick={handleNextStep} className="search-submit-btn" style={{ width: '100%', height: '48px' }}>
+                        <button type="button" onClick={handleNextStep} className="search-submit-btn" style={{ width: '100%', height: '48px', background: '#00adb5', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 'bold', fontSize: '0.95rem', cursor: 'pointer', marginTop: '10px' }}>
                             {localLabels.nextBtn}
                         </button>
                     </div>
                 )}
 
                 {step === 2 && (
-                    <div className="form-card" style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', boxSizing: 'border-box' }}>
+                    <div className="form-card" style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', boxSizing: 'border-box', background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '20px', padding: '24px' }}>
                         <div>
-                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '600', color: '#fff', fontSize: '0.95rem' }}>{localLabels.likesTitle}</label>
+                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '700', color: '#fff', fontSize: '0.95rem' }}>{localLabels.likesTitle}</label>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                                 {likeOptions.map((option) => (
-                                    <label key={option} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)', padding: '12px', borderRadius: '10px' }}>
+                                    <label key={option} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', borderRadius: '10px' }}>
                                         <input type="checkbox" checked={prefs.likes.includes(option)} onChange={() => handleCheckboxChange('likes', option)} style={{ cursor: 'pointer', width: '16px', height: '16px' }} />
-                                        <span style={{ fontSize: '0.88rem', color: '#e2e8f0' }}>{option}</span>
+                                        <span style={{ fontSize: '0.88rem', color: '#e2e8f0', fontWeight: '500' }}>{option}</span>
                                     </label>
                                 ))}
                             </div>
                         </div>
 
                         <div>
-                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '600', color: '#fff', fontSize: '0.95rem' }}>{localLabels.avoidsTitle}</label>
+                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '700', color: '#fff', fontSize: '0.95rem' }}>{localLabels.avoidsTitle}</label>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                                 {avoidOptions.map((option) => (
-                                    <label key={option} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)', padding: '12px', borderRadius: '10px' }}>
+                                    <label key={option} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', borderRadius: '10px' }}>
                                         <input type="checkbox" checked={prefs.avoids.includes(option)} onChange={() => handleCheckboxChange('avoids', option)} style={{ cursor: 'pointer', width: '16px', height: '16px' }} />
-                                        <span style={{ fontSize: '0.88rem', color: '#e2e8f0' }}>{option}</span>
+                                        <span style={{ fontSize: '0.88rem', color: '#e2e8f0', fontWeight: '500' }}>{option}</span>
                                     </label>
                                 ))}
                             </div>
                         </div>
 
                         <div>
-                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '600', color: '#fff', fontSize: '0.95rem' }}>{localLabels.styleTitle}</label>
+                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '700', color: '#fff', fontSize: '0.95rem' }}>{localLabels.styleTitle}</label>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                                 {styleOptions.map((style) => (
-                                    <label key={style} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: prefs.style === style ? 'rgba(229, 169, 82, 0.15)' : 'rgba(255,255,255,0.03)', border: prefs.style === style ? '1px solid #e5a952' : '1px solid rgba(255,255,255,0.05)', padding: '10px 18px', borderRadius: '30px' }}>
+                                    <label key={style} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: prefs.style === style ? 'rgba(229, 169, 82, 0.2)' : 'rgba(255,255,255,0.05)', border: prefs.style === style ? '1px solid #e5a952' : '1px solid rgba(255,255,255,0.1)', padding: '10px 18px', borderRadius: '30px' }}>
                                         <input type="radio" name="travelStyle" value={style} checked={prefs.style === style} onChange={() => setPrefs({ ...prefs, style })} style={{ cursor: 'pointer' }} />
-                                        <span style={{ fontSize: '0.88rem', fontWeight: prefs.style === style ? '600' : 'normal', color: prefs.style === style ? '#e5a952' : '#e2e8f0' }}>{style}</span>
+                                        <span style={{ fontSize: '0.88rem', fontWeight: prefs.style === style ? '700' : '500', color: prefs.style === style ? '#f59e0b' : '#e2e8f0' }}>{style}</span>
                                     </label>
                                 ))}
                             </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '15px', marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
-                            <button type="button" onClick={() => setStep(1)} style={{ flex: 1, height: '45px', background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>{localLabels.backBtn}</button>
-                            <button type="submit" disabled={loading} className="search-submit-btn" style={{ flex: 2, height: '45px', cursor: loading ? 'not-allowed' : 'pointer' }}>
+                        <div style={{ display: 'flex', gap: '15px', marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px' }}>
+                            <button type="button" onClick={() => setStep(1)} style={{ flex: 1, height: '45px', background: 'transparent', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '10px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>
+                                {localLabels.backBtn}
+                            </button>
+
+                            <button type="submit" disabled={loading} className="search-submit-btn" style={{ flex: 2, height: '45px', background: '#00adb5', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}>
                                 {loading ? localLabels.submittingBtn : localLabels.submitBtn}
                             </button>
                         </div>
@@ -299,6 +402,7 @@ export default function NewTrip() {
                 )}
             </form>
 
+            {/* Bara Social Media Fixată */}
             <div className="side-social-bar" style={{ position: 'fixed', right: '0px', top: '50%', transform: 'translateY(-50%)', zIndex: 999999 }}>
                 <a href="https://facebook.com" target="_blank" rel="noreferrer">𝕗</a>
                 <a href="https://instagram.com" target="_blank" rel="noreferrer">📷</a>

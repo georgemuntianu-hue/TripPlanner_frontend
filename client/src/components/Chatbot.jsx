@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 export default function Chatbot() {
+    const location = useLocation();
     const [isOpen, setIsOpen] = useState(false);
     const [inputValue, setInputValue] = useState('');
 
@@ -8,6 +10,11 @@ export default function Chatbot() {
     const [messages, setMessages] = useState([
         { id: 1, text: "Salut! Cu ce te pot ajuta în planificarea călătoriei tale?", sender: "bot" }
     ]);
+
+    // Ascunde Chatbot-ul pe paginile de Login sau Register
+    if (location.pathname === '/login' || location.pathname === '/register') {
+        return null;
+    }
 
     const handleSendMessage = async (e) => {
         e.preventDefault();
@@ -41,12 +48,13 @@ export default function Chatbot() {
     };
 
     return (
-        <div style={{ position: 'fixed', bottom: '30px', right: '30px', zIndex: 1000 }}>
+        /* Modificat bottom la 75px pentru a sta deasupra footer-ului pe orice dispozitiv */
+        <div style={{ position: 'fixed', bottom: '75px', right: '20px', zIndex: 10000 }}>
 
             {/* Fereastra de chat */}
             {isOpen && (
                 <div style={{
-                    position: 'absolute', bottom: '80px', right: '0',
+                    position: 'absolute', bottom: '75px', right: '0',
                     width: '320px', height: '450px', background: '#12161a',
                     border: '1px solid #334155', borderRadius: '12px',
                     overflow: 'hidden', display: 'flex', flexDirection: 'column',
@@ -76,7 +84,7 @@ export default function Chatbot() {
                         ))}
                     </div>
 
-                    {/* Input și Trimitere (Rezolvarea pentru tasta Enter) */}
+                    {/* Input și Trimitere */}
                     <form onSubmit={handleSendMessage} style={{ display: 'flex', borderTop: '1px solid #334155' }}>
                         <input
                             type="text"
