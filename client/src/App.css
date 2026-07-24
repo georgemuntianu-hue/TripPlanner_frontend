@@ -1,0 +1,375 @@
+/* ==========================================================================
+   1. STRUCTURA GLOBALĂ A APLICAȚIEI (Așezare Layout & Sizing)
+   ========================================================================== */
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100vh;
+    background-color: #0e1011; /* Fundalul închis la culoare al întregii aplicații */
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #ffffff;
+    overflow-x: hidden; /* Evită scroll-ul orizontal nedorit pe mobil */
+    touch-action: manipulation; /* Optimizare viteză tap pe telefoane */
+}
+
+/* Containerul principal */
+.app-container {
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+
+/* Zona de conținut */
+.main-content {
+    flex: 1;
+    width: 100%;
+    padding-bottom: 80px;
+    box-sizing: border-box;
+}
+
+/* Canvas-ul principal */
+.app-canvas {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    min-height: calc(100dvh - 60px);
+    padding: 140px 20px 120px 20px;
+    box-sizing: border-box;
+    position: relative;
+}
+
+/* ==========================================================================
+   2. ELEMENTE DE DESIGN (Carduri, Formulare Orizontale & Titluri)
+   ========================================================================== */
+.form-card {
+    background: rgba(21, 24, 26, 0.6) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 30px;
+    box-sizing: border-box;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.search-horizontal-bar {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 10px 15px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    box-sizing: border-box;
+    margin-bottom: 30px;
+}
+
+.search-field-segment {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+    .search-field-segment label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .search-field-segment input {
+        border: none;
+        outline: none;
+        font-size: 1rem;
+        color: #1e293b;
+        background: transparent;
+        width: 100%;
+    }
+
+.search-submit-btn {
+    background: #00adb5;
+    color: #ffffff;
+    border: none;
+    padding: 12px 24px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    min-height: 44px;
+}
+
+    .search-submit-btn:hover {
+        background: #008c94;
+        transform: translateY(-1px);
+    }
+
+    .search-submit-btn:disabled {
+        background: #64748b;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+.main-travel-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4rem;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    margin: 0;
+    text-transform: uppercase;
+}
+
+.page-title-compact {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.5rem;
+    color: #ffffff;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+/* ==========================================================================
+   3. BARA SOCIAL MEDIA DREAPTA
+   ========================================================================== */
+.side-social-bar, .side-social-bar-local {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+    align-items: center;
+    padding: 30px 12px;
+    background: rgba(21, 28, 32, 0.95);
+    border-top-left-radius: 16px;
+    border-bottom-left-radius: 16px;
+    width: 45px;
+    box-sizing: border-box;
+    box-shadow: -4px 0 15px rgba(0,0,0,0.3);
+    pointer-events: auto;
+}
+
+    .side-social-bar a, .side-social-bar-local a {
+        color: #ffffff !important;
+        text-decoration: none !important;
+        font-size: 1.4rem;
+        display: block;
+        cursor: pointer;
+        transition: transform 0.2s ease-in-out;
+    }
+
+        .side-social-bar a:hover, .side-social-bar-local a:hover {
+            transform: scale(1.18);
+        }
+
+/* ==========================================================================
+   4. FOOTER
+   ========================================================================== */
+.app-footer {
+    background-color: #111416;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    color: #94a3b8;
+    font-size: 0.85rem;
+    z-index: 10;
+}
+
+.footer-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    height: 60px;
+    padding: 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+}
+
+.footer-link {
+    color: #00adb5;
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.2s;
+}
+
+    .footer-link:hover {
+        color: #008c94;
+        text-decoration: underline;
+    }
+
+/* ==========================================================================
+   5. BARA DE NAVIGARE & MOBIL RESPONSIVE
+   ========================================================================== */
+.main-navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 70px;
+    background: rgba(18, 22, 26, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    z-index: 9999;
+}
+
+.navbar-container {
+    max-width: 1200px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.navbar-brand {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #ffffff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+    .navbar-brand span {
+        color: #00adb5;
+    }
+
+.navbar-menu {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.nav-link-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+    .nav-link-btn:hover, .nav-link-btn.active {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+.lang-toggle-btn {
+    background: rgba(0, 173, 181, 0.15);
+    border: 1px solid #00adb5;
+    color: #00adb5;
+    padding: 6px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+.logout-btn {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.hamburger-btn {
+    display: none;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 1.8rem;
+    cursor: pointer;
+    padding: 4px;
+}
+
+/* 🌟 REGLI RESPONSIVE PENTRU MOBIL (< 768px) */
+@media (max-width: 768px) {
+    .app-canvas {
+        padding: 100px 15px 100px 15px;
+    }
+
+    .search-horizontal-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 15px;
+    }
+
+    .search-field-segment input {
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 4px;
+    }
+
+    .main-travel-title {
+        font-size: 2.8rem;
+    }
+
+    .page-title-compact {
+        font-size: 2rem;
+    }
+
+    .form-card {
+        padding: 20px;
+    }
+
+    .footer-content {
+        height: auto;
+        padding: 15px;
+        flex-direction: column;
+        gap: 8px;
+        text-align: center;
+    }
+
+    .side-social-bar {
+        display: none !important;
+    }
+
+    .hamburger-btn {
+        display: block;
+    }
+
+    .navbar-menu {
+        display: none;
+        position: absolute;
+        top: 70px;
+        left: 0;
+        width: 100%;
+        background: #12161a;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        flex-direction: column;
+        padding: 20px;
+        gap: 15px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        box-sizing: border-box;
+    }
+
+        .navbar-menu.active {
+            display: flex;
+        }
+
+    .nav-link-btn, .logout-btn {
+        width: 100%;
+        text-align: center;
+        padding: 12px;
+        font-size: 1rem;
+    }
+
+    .navbar-menu.active .lang-toggle-btn {
+        display: inline-block;
+        width: auto;
+        margin: 0 auto;
+    }
+}

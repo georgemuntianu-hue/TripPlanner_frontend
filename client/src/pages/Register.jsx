@@ -1,7 +1,6 @@
-﻿// Cale salvare: client/src/pages/Register.jsx
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { register as registerApi } from '../api/auth';
+import { register as registerApi } from '../api/auth'; // Importăm direct din API!
 import { useLanguage } from '../context/LanguageContext';
 import { TEXTS } from '../constants/texts';
 
@@ -31,16 +30,19 @@ export default function Register() {
 
         setLoading(true);
         try {
+            // Apelăm direct funcția din API
             const response = await registerApi({
                 name: name.trim(),
                 email: email.trim(),
                 password
             });
 
+            // Dacă serverul a întors token, îl salvăm ca să fie logat automat
             if (response && response.token) {
                 localStorage.setItem('token', response.token);
             }
 
+            // Redirecționăm la dashboard sau login
             navigate('/dashboard');
         } catch (err) {
             console.error("Eroare la register:", err);
@@ -54,104 +56,49 @@ export default function Register() {
         <div
             className="app-canvas"
             style={{
+                justifyContent: 'center',
+                alignItems: 'center',
                 position: 'relative',
                 minHeight: '100vh',
-                width: '100%',
-                boxSizing: 'border-box',
-                overflow: 'hidden'
+                boxSizing: 'border-box'
             }}
         >
-            <style>{`
-                /* 🌟 STIL TITLU SI CENTRARE PERFECTĂ IDENTICĂ CU DASHBOARD/LOGIN */
-                .responsive-register-title {
-                    font-size: 3.2rem !important;
-                    font-weight: 900 !important;
-                    color: #ffffff !important;
-                    letter-spacing: 2px !important;
-                    text-shadow: 0 4px 14px rgba(0, 0, 0, 0.85) !important;
-                    margin: 0 0 15px 0 !important;
-                    text-align: center !important;
-                }
+            <h1 className="page-title-compact">{lang === 'ro' ? "ÎNREGISTRARE" : "REGISTER"}</h1>
 
-                @media (max-width: 768px) {
-                    .responsive-register-title {
-                        font-size: 1.8rem !important;
-                        letter-spacing: 1px !important;
-                    }
-                    .side-social-bar {
-                        display: none !important;
-                    }
-                }
-            `}</style>
+            <form onSubmit={handleSubmit} className="search-horizontal-bar" style={{ flexDirection: 'column', padding: '30px', gap: '20px', maxWidth: '400px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+                {error && <p style={{ color: '#e53e3e', textAlign: 'center', margin: 0, fontWeight: 'bold' }}>{error}</p>}
 
-            {/* 🌟 CONTAINER CENTRAT FIX PE MIJLOCUL ECRANULUI */}
-            <div
-                style={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    width: '100%',
-                    maxWidth: '420px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    zIndex: 10,
-                    padding: '0 20px',
-                    boxSizing: 'border-box'
-                }}
-            >
-                <h1 className="main-travel-title responsive-register-title">
-                    {lang === 'ro' ? "ÎNREGISTRARE" : "REGISTER"}
-                </h1>
+                <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
+                    <label>{lang === 'ro' ? "NUME COMPLET" : "FULL NAME"}</label>
+                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} required placeholder={lang === 'ro' ? "Ex: Ion Popescu" : "e.g. John Doe"} />
+                </div>
 
-                <form
-                    onSubmit={handleSubmit}
-                    className="search-horizontal-bar"
-                    style={{
-                        flexDirection: 'column',
-                        padding: '25px 30px',
-                        gap: '12px',
-                        width: '100%',
-                        margin: 0,
-                        boxSizing: 'border-box'
-                    }}
-                >
-                    {error && <p style={{ color: '#e53e3e', textAlign: 'center', margin: 0, fontWeight: 'bold' }}>{error}</p>}
+                <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
+                    <label>EMAIL</label>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                </div>
 
-                    <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
-                        <label>{lang === 'ro' ? "NUME COMPLET" : "FULL NAME"}</label>
-                        <input type="text" value={name} onChange={(e) => setName(e.target.value)} required placeholder={lang === 'ro' ? "Ex: Ion Popescu" : "e.g. John Doe"} />
-                    </div>
+                <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
+                    <label>{lang === 'ro' ? "PAROLĂ" : "PASSWORD"}</label>
+                    <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
 
-                    <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
-                        <label>EMAIL</label>
-                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="nume@exemplu.com" />
-                    </div>
+                <div className="search-field-segment" style={{ borderRight: 'none' }}>
+                    <label>{lang === 'ro' ? "CONFIRMĂ PAROLA" : "CONFIRM PASSWORD"}</label>
+                    <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                </div>
 
-                    <div className="search-field-segment" style={{ borderRight: 'none', borderBottom: '1px solid #ddd' }}>
-                        <label>{lang === 'ro' ? "PAROLĂ" : "PASSWORD"}</label>
-                        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" />
-                    </div>
+                <button type="submit" className="search-submit-btn" disabled={loading}>
+                    {loading ? "..." : (lang === 'ro' ? "CREEAZĂ CONT" : "CREATE ACCOUNT")}
+                </button>
 
-                    <div className="search-field-segment" style={{ borderRight: 'none' }}>
-                        <label>{lang === 'ro' ? "CONFIRMĂ PAROLA" : "CONFIRM PASSWORD"}</label>
-                        <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required placeholder="••••••••" />
-                    </div>
-
-                    <button type="submit" className="search-submit-btn" disabled={loading} style={{ marginTop: '5px' }}>
-                        {loading ? "..." : (lang === 'ro' ? "CREEAZĂ CONT" : "CREATE ACCOUNT")}
-                    </button>
-
-                    <p style={{ textAlign: 'center', color: '#1e293b', fontSize: '0.88rem', margin: '4px 0 0 0' }}>
-                        {lang === 'ro' ? "Ai deja cont?" : "Already have an account?"} <Link to="/login">{lang === 'ro' ? "Conectează-te" : "Login"}</Link>
-                    </p>
-                </form>
-            </div>
+                <p style={{ textAlign: 'center', color: '#1e293b', fontSize: '0.9rem' }}>
+                    {lang === 'ro' ? "Ai deja cont?" : "Already have an account?"} <Link to="/login">{lang === 'ro' ? "Conectează-te" : "Login"}</Link>
+                </p>
+            </form>
 
             {/* Bara Socială */}
             <div
-                className="side-social-bar"
                 style={{
                     position: 'absolute',
                     right: '0px',

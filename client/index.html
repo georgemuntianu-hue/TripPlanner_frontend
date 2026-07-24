@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- 🌟 CONFIGURARE INGINEREASCĂ MOBIL: Permite pinch-to-zoom fluid până la 5x -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta name="theme-color" content="#12161a" />
+    <title>TripPlanner AI — Planificator de Călătorii</title>
+
+    <!-- Google Fonts pentru un aspect modern și lizibil pe mobil (Inter & Bebas Neue) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* Optimizări la nivel de motor de randare pentru telefoane */
+        * {
+            box-sizing: border-box;
+            touch-action: manipulation; /* Scoate pauza de 300ms la tap pe mobil */
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            background-color: #12161a;
+            color: #ffffff;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow-x: hidden; /* Evită scrolling-ul orizontal nedorit pe ecran mic */
+            -webkit-tap-highlight-color: transparent; /* Elimină efectul albastru la apăsarea pe mobil */
+        }
+
+        #root {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
